@@ -476,7 +476,7 @@
             style="@style/TextAppearance.WaterTank.SectionHeader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="سنسورهای اثر هال (جایگزین فلوتر)"
+            android:text="رید سوئیچ‌ها (جایگزین فلوتر)"
             android:layout_marginBottom="@dimen/spacing_s" />
 
         <com.google.android.material.card.MaterialCardView
@@ -494,7 +494,7 @@
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="فاصله سنسور هال بالا تا اولتراسونیک (mm)"
+                    android:hint="فاصله رید سوئیچ بالا تا اولتراسونیک (mm)"
                     android:layout_marginBottom="@dimen/spacing_s">
 
                     <com.google.android.material.textfield.TextInputEditText
@@ -509,7 +509,7 @@
                     android:id="@+id/tvHallLowDistInfo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="فاصله سنسور هال پایین تا اولتراسونیک: 850 mm (فاصله ثابت دو سنسور روی پایه: 500 mm)"
+                    android:text="فاصله رید سوئیچ پایین تا اولتراسونیک: 850 mm (فاصله ثابت دو سنسور روی پایه: 500 mm)"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>

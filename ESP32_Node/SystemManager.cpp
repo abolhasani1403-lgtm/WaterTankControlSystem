@@ -326,17 +326,36 @@ void SystemManager::update() {
       if (_settings.autoControlEnabled && !_settings.manualPumpOverride
           && _nrf.isLinkUp() && !_safety.hasCriticalAlarm()) {
         uint8_t pct = _sensors.getLevelPercent();
-        if (pct != 255) {
-          // Hysteresis: turn on when below low threshold, off when above high
-          if (!_autoPumpState && pct <= _settings.lowLevelPct) {
-            _nrf.sendPumpCmd(PUMP_CMD_ON, REASON_LEVEL_LOW);
-            _autoPumpState = true;
-            DBG_PRINTF("[SYS] Auto ON level=%u%%\n", pct);
-          } else if (_autoPumpState && pct >= _settings.highLevelPct) {
-            _nrf.sendPumpCmd(PUMP_CMD_OFF, REASON_LEVEL_HIGH);
-            _autoPumpState = false;
-            DBG_PRINTF("[SYS] Auto OFF level=%u%%\n", pct);
+        SensorMode mode = _sensors.getMode();
+        bool reedLowClosed  = _sensors.getFloatLow();
+        bool reedHighClosed = _sensors.getFloatHigh();
+
+        bool wantOn  = false;
+        bool wantOff = false;
+
+        if (mode == SENSOR_MODE_FLOAT) {
+          // Reed switches only: ON when lower reed opens, OFF when upper reed closes
+          wantOn  = !reedLowClosed;
+          wantOff = reedHighClosed;
+        } else if (mode == SENSOR_MODE_ULTRASONIC) {
+          if (pct != 255) {
+            wantOn  = (pct <= _settings.lowLevelPct);
+            wantOff = (pct >= _settings.highLevelPct);
           }
+        } else {
+          // Hybrid: tighter-band priority (whichever sensor/switch triggers first keeps band narrower)
+          wantOn  = (!reedLowClosed) || (pct != 255 && pct <= _settings.lowLevelPct);
+          wantOff = reedHighClosed   || (pct != 255 && pct >= _settings.highLevelPct);
+        }
+
+        if (_autoPumpState && wantOff) {
+          _nrf.sendPumpCmd(PUMP_CMD_OFF, REASON_LEVEL_HIGH);
+          _autoPumpState = false;
+          DBG_PRINTF("[SYS] Auto OFF (pct=%u%%, reedH=%d)\n", pct, reedHighClosed);
+        } else if (!_autoPumpState && wantOn && !wantOff) {
+          _nrf.sendPumpCmd(PUMP_CMD_ON, REASON_LEVEL_LOW);
+          _autoPumpState = true;
+          DBG_PRINTF("[SYS] Auto ON (pct=%u%%, reedL=%d)\n", pct, reedLowClosed);
         }
       }
 

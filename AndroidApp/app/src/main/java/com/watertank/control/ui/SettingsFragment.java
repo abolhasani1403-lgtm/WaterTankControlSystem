@@ -86,7 +86,7 @@ public class SettingsFragment extends Fragment {
             @Override public void afterTextChanged(Editable s) {
                 try {
                     int high = Integer.parseInt(s.toString().trim());
-                    tvHallLowDistInfo.setText("فاصله سنسور هال پایین تا اولتراسونیک: " + (high + 500) + " mm (فاصله ثابت دو سنسور روی پایه: 500 mm)");
+                    tvHallLowDistInfo.setText("فاصله رید سوئیچ پایین تا اولتراسونیک: " + (high + 500) + " mm (فاصله ثابت دو سنسور روی پایه: 500 mm)");
                 } catch (Exception ignored) {}
             }
         });
@@ -135,7 +135,7 @@ public class SettingsFragment extends Fragment {
         etUsAlarmLowPct.setText(String.valueOf(settings.usAlarmLowPct));
         etUsAlarmHighPct.setText(String.valueOf(settings.usAlarmHighPct));
         etHallHighDist.setText(String.valueOf(settings.hallHighDistMm));
-        tvHallLowDistInfo.setText("فاصله سنسور هال پایین تا اولتراسونیک: " + (settings.hallHighDistMm + 500) + " mm (فاصله ثابت دو سنسور روی پایه: 500 mm)");
+        tvHallLowDistInfo.setText("فاصله رید سوئیچ پایین تا اولتراسونیک: " + (settings.hallHighDistMm + 500) + " mm (فاصله ثابت دو سنسور روی پایه: 500 mm)");
     }
 
     private void applySettings() {

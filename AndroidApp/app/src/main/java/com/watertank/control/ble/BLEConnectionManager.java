@@ -149,41 +149,47 @@ public class BLEConnectionManager implements BLEManager.Listener {
         if (demoLevelPct > 100f) demoLevelPct = 100f;
         if (demoLevelPct < 0f) demoLevelPct = 0f;
 
+        int tankH = settings.tankHeightMm > 0 ? settings.tankHeightMm : Constants.DEFAULT_TANK_HEIGHT;
+        int fullDist = Math.max(0, settings.fullDistMm);
+        // sensorOffsetMm is "distance from sensor to tank floor" (e.g. 1700mm); fall back to tankH if smaller than fullDist
+        int emptyDist = (settings.sensorOffsetMm > fullDist) ? settings.sensorOffsetMm : tankH;
+        int usableSpan = Math.max(100, emptyDist - fullDist);
+
+        int rawUsMm = Math.round(emptyDist - usableSpan * (demoLevelPct / 100f));
+        int levelMm = Math.max(0, emptyDist - rawUsMm);
+
+        int reedHighDist = settings.hallHighDistMm > 0 ? settings.hallHighDistMm : Constants.DEFAULT_HALL_HIGH_DIST;
+        int reedLowDist = reedHighDist + Constants.HALL_SPACING_MM;
+
+        boolean usesUs = (settings.sensorMode != Constants.SENSOR_MODE_FLOAT);
+        boolean usesReed = (settings.sensorMode != Constants.SENSOR_MODE_ULTRASONIC);
+        boolean usInRange = (rawUsMm >= settings.usMinDistMm && rawUsMm <= settings.usMaxDistMm);
+        boolean usValid = usesUs && settings.usEnabled && usInRange;
+
+        // Both Reed switches are CLOSED (true) when water is at/above them, OPEN (false) when below
+        boolean reedHighClosed = usesReed && (rawUsMm <= reedHighDist);
+        boolean reedLowClosed  = usesReed && (rawUsMm <= reedLowDist);
+
         if (demoAutoMode && settings.autoControlEnabled && demoAlarms == 0) {
             if (settings.sensorMode == Constants.SENSOR_MODE_FLOAT) {
-                int th = settings.tankHeightMm > 0 ? settings.tankHeightMm : Constants.DEFAULT_TANK_HEIGHT;
-                int lm = Math.round(th * (demoLevelPct / 100f));
-                int curUs = Math.max(0, th - lm + settings.sensorOffsetMm);
-                int hh = settings.hallHighDistMm > 0 ? settings.hallHighDistMm : Constants.DEFAULT_HALL_HIGH_DIST;
-                int hl = hh + Constants.HALL_SPACING_MM;
-                if (curUs <= hh) demoPumpOn = false;      // Upper Hall closed -> full
-                else if (curUs > hl) demoPumpOn = true;   // Lower Hall open -> low
+                // Reed-only mode: ON when lower reed opens, OFF when upper reed closes
+                if (reedHighClosed) demoPumpOn = false;
+                else if (!reedLowClosed) demoPumpOn = true;
+            } else if (settings.sensorMode == Constants.SENSOR_MODE_ULTRASONIC) {
+                if (demoLevelPct >= highThresh) demoPumpOn = false;
+                else if (demoLevelPct <= lowThresh) demoPumpOn = true;
             } else {
-                if (demoLevelPct >= highThresh) {
-                    demoPumpOn = false;
-                } else if (demoLevelPct <= lowThresh) {
-                    demoPumpOn = true;
-                }
+                // Hybrid: tighter-band priority (whichever sensor/switch triggers first keeps band narrower)
+                boolean wantOff = reedHighClosed || (demoLevelPct >= highThresh);
+                boolean wantOn  = (!reedLowClosed) || (demoLevelPct <= lowThresh);
+                if (wantOff) demoPumpOn = false;
+                else if (!demoPumpOn && wantOn) demoPumpOn = true;
             }
         }
 
         demoTickCount++;
         long uptime = System.currentTimeMillis() - demoStartMs;
         int pctInt = Math.round(demoLevelPct);
-        int tankH = settings.tankHeightMm > 0 ? settings.tankHeightMm : Constants.DEFAULT_TANK_HEIGHT;
-        int levelMm = Math.round(tankH * (demoLevelPct / 100f));
-        int rawUsMm = Math.max(0, tankH - levelMm + settings.sensorOffsetMm);
-
-        boolean usesUs = (settings.sensorMode != Constants.SENSOR_MODE_FLOAT);
-        boolean usesHall = (settings.sensorMode != Constants.SENSOR_MODE_ULTRASONIC);
-        boolean usInRange = (rawUsMm >= settings.usMinDistMm && rawUsMm <= settings.usMaxDistMm);
-        boolean usValid = usesUs && settings.usEnabled && usInRange;
-
-        int hallHighDist = settings.hallHighDistMm > 0 ? settings.hallHighDistMm : Constants.DEFAULT_HALL_HIGH_DIST;
-        int hallLowDist = hallHighDist + Constants.HALL_SPACING_MM;
-        // Both Hall sensors are CLOSED (true) when water is at/above them, OPEN (false) when below
-        boolean hallHighClosed = usesHall && (rawUsMm <= hallHighDist);
-        boolean hallLowClosed  = usesHall && (rawUsMm <= hallLowDist);
 
         // Evaluate ultrasonic alarms dynamically from settings (preserving manual emergency)
         int computedAlarms = (demoAlarms & Constants.ALARM_EMERGENCY);
@@ -206,8 +212,8 @@ public class BLEConnectionManager implements BLEManager.Listener {
         t.levelPct = pctInt;
         t.usMm = rawUsMm;
         t.usValid = usValid;
-        t.floatLow = hallLowClosed;
-        t.floatHigh = hallHighClosed;
+        t.floatLow = reedLowClosed;
+        t.floatHigh = reedHighClosed;
         t.mismatch = false;
         t.sensorMode = settings.sensorMode;
 
