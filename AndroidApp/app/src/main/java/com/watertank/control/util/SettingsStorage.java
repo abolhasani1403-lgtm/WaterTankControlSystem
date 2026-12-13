@@ -40,6 +40,12 @@ public class SettingsStorage {
         s.nrfChannel        = prefs.getInt(Constants.PREF_NRF_CHANNEL, Constants.DEFAULT_NRF_CHANNEL);
         s.requireBothAgree  = prefs.getBoolean(Constants.PREF_REQUIRE_BOTH, Constants.DEFAULT_REQUIRE_BOTH);
         s.autoControlEnabled= prefs.getBoolean(Constants.PREF_AUTO_CONTROL, Constants.DEFAULT_AUTO_CONTROL);
+        s.usEnabled         = prefs.getBoolean(Constants.PREF_US_ENABLED, Constants.DEFAULT_US_ENABLED);
+        s.usMinDistMm       = prefs.getInt(Constants.PREF_US_MIN_DIST, Constants.DEFAULT_US_MIN_DIST);
+        s.usMaxDistMm       = prefs.getInt(Constants.PREF_US_MAX_DIST, Constants.DEFAULT_US_MAX_DIST);
+        s.usAlarmEnabled    = prefs.getBoolean(Constants.PREF_US_ALARM_ENABLED, Constants.DEFAULT_US_ALARM_ENABLED);
+        s.usAlarmLowPct     = prefs.getInt(Constants.PREF_US_ALARM_LOW_PCT, Constants.DEFAULT_US_ALARM_LOW_PCT);
+        s.usAlarmHighPct    = prefs.getInt(Constants.PREF_US_ALARM_HIGH_PCT, Constants.DEFAULT_US_ALARM_HIGH_PCT);
         return s;
     }
 
@@ -63,6 +69,12 @@ public class SettingsStorage {
         e.putInt(Constants.PREF_NRF_CHANNEL, s.nrfChannel);
         e.putBoolean(Constants.PREF_REQUIRE_BOTH, s.requireBothAgree);
         e.putBoolean(Constants.PREF_AUTO_CONTROL, s.autoControlEnabled);
+        e.putBoolean(Constants.PREF_US_ENABLED, s.usEnabled);
+        e.putInt(Constants.PREF_US_MIN_DIST, s.usMinDistMm);
+        e.putInt(Constants.PREF_US_MAX_DIST, s.usMaxDistMm);
+        e.putBoolean(Constants.PREF_US_ALARM_ENABLED, s.usAlarmEnabled);
+        e.putInt(Constants.PREF_US_ALARM_LOW_PCT, s.usAlarmLowPct);
+        e.putInt(Constants.PREF_US_ALARM_HIGH_PCT, s.usAlarmHighPct);
         e.apply();
     }
 }

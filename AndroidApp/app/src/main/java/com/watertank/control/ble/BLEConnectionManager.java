@@ -119,6 +119,12 @@ public class BLEConnectionManager implements BLEManager.Listener {
         demoHandler.postDelayed(demoRunnable, 1000L);
     }
 
+    public void refreshDemoFromSettings() {
+        if (demoMode) {
+            emitDemoTick();
+        }
+    }
+
     public void stopDemoMode() {
         if (!demoMode) return;
         demoMode = false;
@@ -143,7 +149,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
         if (demoLevelPct > 100f) demoLevelPct = 100f;
         if (demoLevelPct < 0f) demoLevelPct = 0f;
 
-        if (demoAutoMode && demoAlarms == 0) {
+        if (demoAutoMode && settings.autoControlEnabled && demoAlarms == 0) {
             if (demoLevelPct >= highThresh) {
                 demoPumpOn = false;
             } else if (demoLevelPct <= lowThresh) {
@@ -156,15 +162,36 @@ public class BLEConnectionManager implements BLEManager.Listener {
         int pctInt = Math.round(demoLevelPct);
         int tankH = settings.tankHeightMm > 0 ? settings.tankHeightMm : Constants.DEFAULT_TANK_HEIGHT;
         int levelMm = Math.round(tankH * (demoLevelPct / 100f));
+        int rawUsMm = Math.max(0, tankH - levelMm + settings.sensorOffsetMm);
+
+        boolean usesUs = (settings.sensorMode != Constants.SENSOR_MODE_FLOAT);
+        boolean usesFloat = (settings.sensorMode != Constants.SENSOR_MODE_ULTRASONIC);
+        boolean usInRange = (rawUsMm >= settings.usMinDistMm && rawUsMm <= settings.usMaxDistMm);
+        boolean usValid = usesUs && settings.usEnabled && usInRange;
+
+        // Evaluate ultrasonic alarms dynamically from settings (preserving manual emergency)
+        int computedAlarms = (demoAlarms & Constants.ALARM_EMERGENCY);
+        if (usesUs && settings.usAlarmEnabled) {
+            if (!settings.usEnabled || !usInRange) {
+                computedAlarms |= Constants.ALARM_ULTRASONIC_BAD;
+            }
+            if (pctInt <= settings.usAlarmLowPct) {
+                computedAlarms |= Constants.ALARM_US_LOW_LEVEL;
+            }
+            if (pctInt >= settings.usAlarmHighPct) {
+                computedAlarms |= Constants.ALARM_US_OVERFLOW;
+            }
+        }
+        demoAlarms = computedAlarms;
 
         Telemetry t = new Telemetry();
         t.uptimeMs = uptime;
         t.levelMm = levelMm;
         t.levelPct = pctInt;
-        t.usMm = Math.max(settings.fullDistMm, tankH - levelMm + settings.sensorOffsetMm);
-        t.usValid = true;
-        t.floatLow = (pctInt <= lowThresh);
-        t.floatHigh = (pctInt >= highThresh);
+        t.usMm = rawUsMm;
+        t.usValid = usValid;
+        t.floatLow = usesFloat && (pctInt <= lowThresh);
+        t.floatHigh = usesFloat && (pctInt >= highThresh);
         t.mismatch = false;
         t.sensorMode = settings.sensorMode;
 

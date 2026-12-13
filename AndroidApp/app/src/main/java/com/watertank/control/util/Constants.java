@@ -60,6 +60,8 @@ public final class Constants {
     public static final int ALARM_ULTRASONIC_BAD = 0x0400;
     public static final int ALARM_CONFIG_ERROR   = 0x0800;
     public static final int ALARM_EMERGENCY      = 0x1000;
+    public static final int ALARM_US_LOW_LEVEL   = 0x2000;
+    public static final int ALARM_US_OVERFLOW    = 0x4000;
 
     // SharedPreferences keys
     public static final String PREFS_NAME = "water_tank_prefs";
@@ -81,6 +83,12 @@ public final class Constants {
     public static final String PREF_NRF_CHANNEL = "nrf_channel";
     public static final String PREF_REQUIRE_BOTH = "require_both_agree";
     public static final String PREF_AUTO_CONTROL = "auto_control";
+    public static final String PREF_US_ENABLED = "us_enabled";
+    public static final String PREF_US_MIN_DIST = "us_min_dist_mm";
+    public static final String PREF_US_MAX_DIST = "us_max_dist_mm";
+    public static final String PREF_US_ALARM_ENABLED = "us_alarm_enabled";
+    public static final String PREF_US_ALARM_LOW_PCT = "us_alarm_low_pct";
+    public static final String PREF_US_ALARM_HIGH_PCT = "us_alarm_high_pct";
 
     // Default values
     public static final int DEFAULT_TANK_HEIGHT = 2000;
@@ -100,6 +108,12 @@ public final class Constants {
     public static final int DEFAULT_NRF_CHANNEL = 76;
     public static final boolean DEFAULT_REQUIRE_BOTH = true;
     public static final boolean DEFAULT_AUTO_CONTROL = true;
+    public static final boolean DEFAULT_US_ENABLED = true;
+    public static final int DEFAULT_US_MIN_DIST = 200;
+    public static final int DEFAULT_US_MAX_DIST = 4500;
+    public static final boolean DEFAULT_US_ALARM_ENABLED = true;
+    public static final int DEFAULT_US_ALARM_LOW_PCT = 15;
+    public static final int DEFAULT_US_ALARM_HIGH_PCT = 95;
 
     // Request codes
     public static final int REQ_BLUETOOTH_PERMISSIONS = 1001;

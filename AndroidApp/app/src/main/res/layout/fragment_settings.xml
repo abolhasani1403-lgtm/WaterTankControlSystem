@@ -377,6 +377,101 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
+                <TextView
+            style="@style/TextAppearance.WaterTank.SectionHeader"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="مشخصات و آلارم سنسور اولتراسونیک"
+            android:layout_marginBottom="@dimen/spacing_s" />
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.WaterTank.CardView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/spacing_l">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <CheckBox
+                    android:id="@+id/cbUsEnabled"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="فعال بودن سنسور اولتراسونیک"
+                    android:checked="true"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="حداقل فاصله معتبر / ناحیه کور (mm)"
+                    android:layout_marginBottom="@dimen/spacing_s">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etUsMinDist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:text="200" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="حداکثر برد معتبر سنسور (mm)"
+                    android:layout_marginBottom="@dimen/spacing_s">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etUsMaxDist"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:text="4500" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <CheckBox
+                    android:id="@+id/cbUsAlarmEnabled"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="فعال بودن آلارم خطا و سطح اولتراسونیک"
+                    android:checked="true"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="آستانه آلارم سطح بحرانی اولتراسونیک (%)"
+                    android:layout_marginBottom="@dimen/spacing_s">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etUsAlarmLowPct"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:text="15" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="آستانه آلارم سرریز اولتراسونیک (%)">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etUsAlarmHighPct"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="number"
+                        android:text="95" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnApplySettings"
             style="@style/Widget.WaterTank.Button"

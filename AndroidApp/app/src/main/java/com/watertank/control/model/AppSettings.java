@@ -26,6 +26,14 @@ public class AppSettings {
     public boolean requireBothAgree= Constants.DEFAULT_REQUIRE_BOTH;
     public boolean autoControlEnabled = Constants.DEFAULT_AUTO_CONTROL;
 
+    // Ultrasonic sensor specs & alarm thresholds
+    public boolean usEnabled          = Constants.DEFAULT_US_ENABLED;
+    public int     usMinDistMm        = Constants.DEFAULT_US_MIN_DIST;
+    public int     usMaxDistMm        = Constants.DEFAULT_US_MAX_DIST;
+    public boolean usAlarmEnabled     = Constants.DEFAULT_US_ALARM_ENABLED;
+    public int     usAlarmLowPct      = Constants.DEFAULT_US_ALARM_LOW_PCT;
+    public int     usAlarmHighPct     = Constants.DEFAULT_US_ALARM_HIGH_PCT;
+
     /**
      * Compute tank volume in liters for a given water level (mm).
      * V = π * r² * h / 1,000,000  (mm³ to liters)

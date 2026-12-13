@@ -34,6 +34,12 @@ public class AlarmMapper {
             return "داده نامعتبر اولتراسونیک";
         if ((flag & Constants.ALARM_CONFIG_ERROR) != 0)
             return "خطای پیکربندی";
+        if ((flag & Constants.ALARM_EMERGENCY) != 0)
+            return "خاموش اضطراری";
+        if ((flag & Constants.ALARM_US_LOW_LEVEL) != 0)
+            return "سطح بحرانی اولتراسونیک";
+        if ((flag & Constants.ALARM_US_OVERFLOW) != 0)
+            return "سرریز مخزن (اولتراسونیک)";
         return "آلارم ناشناخته (0x" + Integer.toHexString(flag) + ")";
     }
 
@@ -52,6 +58,9 @@ public class AlarmMapper {
         if ((flags & Constants.ALARM_SYSTEM) != 0)         sb.append("خطای سیستم، ");
         if ((flags & Constants.ALARM_ULTRASONIC_BAD) != 0) sb.append("اولتراسونیک بد، ");
         if ((flags & Constants.ALARM_CONFIG_ERROR) != 0)   sb.append("خطای کانفیگ، ");
+        if ((flags & Constants.ALARM_EMERGENCY) != 0)      sb.append("اضطراری، ");
+        if ((flags & Constants.ALARM_US_LOW_LEVEL) != 0)   sb.append("سطح بحرانی اولتراسونیک، ");
+        if ((flags & Constants.ALARM_US_OVERFLOW) != 0)    sb.append("سرریز اولتراسونیک، ");
         // Trim trailing comma
         if (sb.length() > 2) sb.setLength(sb.length() - 2);
         return sb.toString();

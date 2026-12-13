@@ -28,10 +28,11 @@ import com.watertank.control.util.SettingsStorage;
 public class SettingsFragment extends Fragment {
 
     private MaterialButtonToggleGroup toggleMode;
-    private CheckBox cbRequireBoth, cbAutoControl, cbPumpActiveHigh, cbEnableWatchdog;
+    private CheckBox cbRequireBoth, cbAutoControl, cbPumpActiveHigh, cbEnableWatchdog, cbUsEnabled, cbUsAlarmEnabled;
     private TextInputEditText etTankHeight, etTankDiameter, etSensorOffset, etFullDist;
     private TextInputEditText etOffset, etCalibration, etLowLevel, etHighLevel;
     private TextInputEditText etFlowCheck, etRetryMin, etFlowPulse, etNrfTimeout, etNrfChannel;
+    private TextInputEditText etUsMinDist, etUsMaxDist, etUsAlarmLowPct, etUsAlarmHighPct;
     private MaterialButton btnApply;
     private AppSettings settings;
 
@@ -52,6 +53,8 @@ public class SettingsFragment extends Fragment {
         cbAutoControl = v.findViewById(R.id.cbAutoControl);
         cbPumpActiveHigh = v.findViewById(R.id.cbPumpActiveHigh);
         cbEnableWatchdog = v.findViewById(R.id.cbEnableWatchdog);
+        cbUsEnabled = v.findViewById(R.id.cbUsEnabled);
+        cbUsAlarmEnabled = v.findViewById(R.id.cbUsAlarmEnabled);
 
         etTankHeight = v.findViewById(R.id.etTankHeight);
         etTankDiameter = v.findViewById(R.id.etTankDiameter);
@@ -66,6 +69,10 @@ public class SettingsFragment extends Fragment {
         etFlowPulse = v.findViewById(R.id.etFlowPulse);
         etNrfTimeout = v.findViewById(R.id.etNrfTimeout);
         etNrfChannel = v.findViewById(R.id.etNrfChannel);
+        etUsMinDist = v.findViewById(R.id.etUsMinDist);
+        etUsMaxDist = v.findViewById(R.id.etUsMaxDist);
+        etUsAlarmLowPct = v.findViewById(R.id.etUsAlarmLowPct);
+        etUsAlarmHighPct = v.findViewById(R.id.etUsAlarmHighPct);
 
         btnApply = v.findViewById(R.id.btnApplySettings);
 
@@ -90,6 +97,8 @@ public class SettingsFragment extends Fragment {
         cbAutoControl.setChecked(settings.autoControlEnabled);
         cbPumpActiveHigh.setChecked(settings.pumpActiveHigh);
         cbEnableWatchdog.setChecked(settings.enableWatchdog);
+        cbUsEnabled.setChecked(settings.usEnabled);
+        cbUsAlarmEnabled.setChecked(settings.usAlarmEnabled);
 
         etTankHeight.setText(String.valueOf(settings.tankHeightMm));
         etTankDiameter.setText(String.valueOf(settings.tankDiameterMm));
@@ -104,6 +113,10 @@ public class SettingsFragment extends Fragment {
         etFlowPulse.setText(String.valueOf(settings.flowPulsePerLiter));
         etNrfTimeout.setText(String.valueOf(settings.nrfTimeoutMs));
         etNrfChannel.setText(String.valueOf(settings.nrfChannel));
+        etUsMinDist.setText(String.valueOf(settings.usMinDistMm));
+        etUsMaxDist.setText(String.valueOf(settings.usMaxDistMm));
+        etUsAlarmLowPct.setText(String.valueOf(settings.usAlarmLowPct));
+        etUsAlarmHighPct.setText(String.valueOf(settings.usAlarmHighPct));
     }
 
     private void applySettings() {
@@ -117,6 +130,8 @@ public class SettingsFragment extends Fragment {
         settings.autoControlEnabled = cbAutoControl.isChecked();
         settings.pumpActiveHigh = cbPumpActiveHigh.isChecked();
         settings.enableWatchdog = cbEnableWatchdog.isChecked();
+        settings.usEnabled = cbUsEnabled.isChecked();
+        settings.usAlarmEnabled = cbUsAlarmEnabled.isChecked();
 
         try { settings.tankHeightMm = parseInt(etTankHeight); } catch (Exception ignored) {}
         try { settings.tankDiameterMm = parseInt(etTankDiameter); } catch (Exception ignored) {}
@@ -131,12 +146,24 @@ public class SettingsFragment extends Fragment {
         try { settings.flowPulsePerLiter = parseInt(etFlowPulse); } catch (Exception ignored) {}
         try { settings.nrfTimeoutMs = parseInt(etNrfTimeout); } catch (Exception ignored) {}
         try { settings.nrfChannel = parseInt(etNrfChannel); } catch (Exception ignored) {}
+        try { settings.usMinDistMm = parseInt(etUsMinDist); } catch (Exception ignored) {}
+        try { settings.usMaxDistMm = parseInt(etUsMaxDist); } catch (Exception ignored) {}
+        try { settings.usAlarmLowPct = parseInt(etUsAlarmLowPct); } catch (Exception ignored) {}
+        try { settings.usAlarmHighPct = parseInt(etUsAlarmHighPct); } catch (Exception ignored) {}
 
         // Save locally
         new SettingsStorage(requireContext()).save(settings);
 
         // Send to ESP32
-        BLEManager ble = BLEConnectionManager.getInstance(requireContext()).getBle();
+        BLEConnectionManager mgr = BLEConnectionManager.getInstance(requireContext());
+        if (mgr.isDemoMode()) {
+            mgr.refreshDemoFromSettings();
+            Toast.makeText(requireContext(),
+                "تنظیمات ذخیره شد و در حالت دمو اعمال گردید",
+                Toast.LENGTH_SHORT).show();
+            return;
+        }
+        BLEManager ble = mgr.getBle();
         if (ble.getState() == BLEManager.State.READY) {
             boolean ok = ble.sendJson(JsonParser.buildSettingsJson(settings));
             String msg = ok ? "تنظیمات ارسال شد" : "خطا در ارسال تنظیمات";
