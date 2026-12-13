@@ -50,6 +50,7 @@ public class SmartScheduleManager {
     private static final String KEY_AI_SUMMARY = "ai_summary";
     private static final String KEY_DEMO_SIM_HOUR = "demo_sim_hour";
     private static final String KEY_DEMO_USE_SIM_HOUR = "demo_use_sim_hour";
+    private static final String KEY_INTAKE_SENSOR = "intake_sensor_enabled";
 
     public static final String DEFAULT_GAPGPT_URL = "https://api.gapgpt.app/v1/chat/completions";
     public static final String DEFAULT_MODEL = "gpt-4o-mini";
@@ -90,6 +91,7 @@ public class SmartScheduleManager {
     private String lastSpikeInfo = "";
     private boolean lastApiFailed = false;
 
+    private boolean intakeSensorEnabled = false;
     private int demoSimHour = 13;
     private boolean demoUseSimHour = true;
 
@@ -118,6 +120,7 @@ public class SmartScheduleManager {
         waterCutText = prefs.getString(KEY_WATER_CUT_TEXT, "16-21");
         powerCutText = prefs.getString(KEY_POWER_CUT_TEXT, "14-16");
         aiSummary = prefs.getString(KEY_AI_SUMMARY, aiSummary);
+        intakeSensorEnabled = prefs.getBoolean(KEY_INTAKE_SENSOR, false);
         demoSimHour = prefs.getInt(KEY_DEMO_SIM_HOUR, 13);
         demoUseSimHour = prefs.getBoolean(KEY_DEMO_USE_SIM_HOUR, true);
 
@@ -182,6 +185,7 @@ public class SmartScheduleManager {
         e.putString(KEY_WATER_CUT_TEXT, waterCutText);
         e.putString(KEY_POWER_CUT_TEXT, powerCutText);
         e.putString(KEY_AI_SUMMARY, aiSummary);
+        e.putBoolean(KEY_INTAKE_SENSOR, intakeSensorEnabled);
         e.putInt(KEY_DEMO_SIM_HOUR, demoSimHour);
         e.putBoolean(KEY_DEMO_USE_SIM_HOUR, demoUseSimHour);
 
@@ -306,10 +310,13 @@ public class SmartScheduleManager {
         } else if (dow == 5) {
             mult = 1.15f; // پنج‌شنبه
         }
+        float seasonMult = TankHistoryDb.getInstance(appContext)
+                .getSeasonalMultiplier(TankHistoryDb.getCurrentSeasonIndex());
+        mult = mult * seasonMult;
         if (spikeBoostActive) {
-            mult = Math.min(1.65f, mult * 1.20f);
+            mult = mult * 1.20f;
         }
-        return mult;
+        return Math.max(0.85f, Math.min(1.75f, mult));
     }
 
     /**
@@ -317,6 +324,11 @@ public class SmartScheduleManager {
      * and triggers instant spike detection if consumption exceeds 1.4x baseline.
      */
     public void recordConsumptionSample(int dow, int hour, float measuredPctPerHour) {
+        recordConsumptionSample(dow, hour, measuredPctPerHour, 50f, true);
+    }
+
+    public void recordConsumptionSample(int dow, int hour, float measuredPctPerHour,
+                                        float avgLevelPct, boolean intakeOk) {
         if (dow < 0 || dow >= 7 || hour < 0 || hour >= 24) return;
         float clamped = Math.max(0.5f, Math.min(35f, measuredPctPerHour));
         float oldVal = emaConsumptionPct[dow][hour];
@@ -331,7 +343,53 @@ public class SmartScheduleManager {
         }
 
         emaConsumptionPct[dow][hour] = Math.max(0.5f, Math.min(35f, 0.7f * oldVal + 0.3f * clamped));
+        TankHistoryDb.getInstance(appContext).upsertHourlyLog(
+                getTodayDateKey(), dow, hour, clamped, avgLevelPct,
+                isWaterCutAt(hour), isPowerCutAt(hour), intakeOk);
         save();
+    }
+
+    public String getHistorySummaryFa() {
+        return TankHistoryDb.getInstance(appContext).getSummaryTextFa();
+    }
+
+    public String buildEspScheduleJson() {
+        try {
+            Calendar cal = Calendar.getInstance();
+            int hr = demoUseSimHour ? getActiveHour() : cal.get(Calendar.HOUR_OF_DAY);
+            int mn = cal.get(Calendar.MINUTE);
+            int sc = cal.get(Calendar.SECOND);
+
+            long wMask = 0L;
+            long pMask = 0L;
+            StringBuilder minSb = new StringBuilder();
+            StringBuilder tgtSb = new StringBuilder();
+            for (int i = 0; i < 24; i++) {
+                if (waterCutHours[i]) wMask |= (1L << i);
+                if (powerCutHours[i]) pMask |= (1L << i);
+                if (i > 0) {
+                    minSb.append(',');
+                    tgtSb.append(',');
+                }
+                minSb.append(hourlyMinPct[i]);
+                tgtSb.append(hourlyTargetPct[i]);
+            }
+
+            JSONObject obj = new JSONObject();
+            obj.put("type", "set_schedule");
+            obj.put("enabled", aiEnabled);
+            obj.put("hour", hr);
+            obj.put("minute", mn);
+            obj.put("second", sc);
+            obj.put("intakeSensorEnabled", intakeSensorEnabled);
+            obj.put("waterCutMask", String.valueOf(wMask));
+            obj.put("powerCutMask", String.valueOf(pMask));
+            obj.put("min", minSb.toString());
+            obj.put("target", tgtSb.toString());
+            return obj.toString();
+        } catch (Exception e) {
+            return "{}";
+        }
     }
 
     public boolean isSpikeBoostActive() { return spikeBoostActive; }
@@ -600,6 +658,9 @@ public class SmartScheduleManager {
 
     public int getDemoSimHour() { return demoSimHour; }
     public void setDemoSimHour(int hour) { this.demoSimHour = Math.max(0, Math.min(23, hour)); }
+
+    public boolean isIntakeSensorEnabled() { return intakeSensorEnabled; }
+    public void setIntakeSensorEnabled(boolean enabled) { this.intakeSensorEnabled = enabled; }
 
     public boolean isDemoUseSimHour() { return demoUseSimHour; }
     public void setDemoUseSimHour(boolean use) { this.demoUseSimHour = use; }

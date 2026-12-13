@@ -65,6 +65,9 @@ public final class JsonParser {
             t.nrfLinkUp     = d.optBoolean("nrfLinkUp");
             t.nrfQuality    = d.optInt("nrfQuality");
             t.rssi          = d.optInt("rssi");
+            t.intakeWaterOk = d.optBoolean("intakeWaterOk", true);
+            t.espHour       = d.optInt("espHour", -1);
+            t.smartActive   = d.optBoolean("smartActive", false);
         } catch (JSONException ignored) {}
         return t;
     }

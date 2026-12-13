@@ -49,6 +49,11 @@
  *   MISO = 12
  */
 
+/* Intake water presence sensor (Low-pressure switch or XKC-Y25 before pump) */
+#define PIN_INTAKE_SENSOR  (5)    // Digital pin 5 (INPUT_PULLUP)
+#define INTAKE_SENSOR_ENABLED false // Can also be enabled dynamically from ESP32/App
+#define INTAKE_ACTIVE_LOW  true   // true: LOW=water present (switch closed to GND)
+
 /* Status LED (Pro Mini has built-in LED on pin 13, but we use 13 for SPI SCK
  * so use pin 8 for external status LED)
  */

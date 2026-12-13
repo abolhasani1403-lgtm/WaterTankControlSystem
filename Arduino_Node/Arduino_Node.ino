@@ -52,6 +52,13 @@ static bool g_hasSensorData = false;
 
 // Configuration
 static uint16_t g_flowPulsePerLiter = FLOW_PULSE_PER_LITER;
+static bool     g_intakeSensorEnabled = INTAKE_SENSOR_ENABLED;
+
+static bool isIntakeWaterPresent() {
+  if (!g_intakeSensorEnabled) return true;
+  int v = digitalRead(PIN_INTAKE_SENSOR);
+  return INTAKE_ACTIVE_LOW ? (v == LOW) : (v == HIGH);
+}
 
 /// Get supply voltage in mV (read via voltage divider on A0)
 static uint16_t readSupplyMv() {
@@ -115,6 +122,7 @@ static void sendStatusToEsp32() {
   s.firmwareMajor = FW_VERSION_MAJOR;
   s.firmwareMinor = FW_VERSION_MINOR;
   s.firmwarePatch = FW_VERSION_PATCH;
+  s.intakeWaterPresent = isIntakeWaterPresent() ? 1 : 0;
 
   g_nrf.sendStatus(s);
 }
@@ -129,7 +137,7 @@ static void handlePumpCmd(const PumpCmdPayload& cmd) {
   switch (cmd.cmd) {
     case PUMP_CMD_ON:
       // Only allow ON if NRF link is up and no critical alarm
-      if (g_nrf.isLinkUp() &&
+      if (g_nrf.isLinkUp() && isIntakeWaterPresent() &&
           g_pump.getState() != PumpController::State::FAULT) {
         g_pump.requestOn(cmd.reason);
       }
@@ -169,6 +177,7 @@ static void applyConfig(const ConfigUpdatePayload& cfg) {
     g_flowPulsePerLiter = cfg.flowPulsePerLiter;
     g_flowMeter.setPulsePerLiter(g_flowPulsePerLiter);
   }
+  g_intakeSensorEnabled = (cfg.intakeSensorEnabled != 0);
 }
 
 void setup() {
@@ -188,6 +197,7 @@ void setup() {
 #endif
 
   // Pin modes
+  pinMode(PIN_INTAKE_SENSOR, INPUT_PULLUP);
   pinMode(PIN_STATUS_LED, OUTPUT);
   pinMode(PIN_VCC_SENSE, INPUT);
   digitalWrite(PIN_STATUS_LED, HIGH);
@@ -259,6 +269,11 @@ void loop() {
   if (!g_nrf.isLinkUp() && g_pump.isPumpOn()) {
     g_pump.emergencyOff(REASON_NRF_TIMEOUT);
     g_nrf.sendAlarm(ALARM_NRF_TIMEOUT, 0);
+  }
+
+  // Intake water presence protection (no repeated pump start/stop)
+  if (g_intakeSensorEnabled && !isIntakeWaterPresent() && g_pump.isPumpOn()) {
+    g_pump.requestOff(REASON_NO_INTAKE_WATER);
   }
 
   // Brownout protection

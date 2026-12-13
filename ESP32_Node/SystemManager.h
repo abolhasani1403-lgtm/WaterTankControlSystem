@@ -10,6 +10,7 @@
 #include <Arduino.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
+#include <Preferences.h>
 #include "Config.h"
 #include "Protocol.h"
 #include "SensorManager.h"
@@ -148,6 +149,11 @@ private:
   /// Feed watchdog
   void feedWatchdog();
 
+  /// Load/save 24h smart schedule in NVS
+  void loadSmartSchedule();
+  void saveSmartSchedule();
+  uint8_t getCurrentHour() const;
+
   SensorManager  _sensors;
   NRFManager     _nrf;
   BLEManager     _ble;
@@ -174,6 +180,20 @@ private:
   // For automatic level control decision (debounced)
   bool     _autoPumpState;
   uint32_t _lastAutoCheckMs;
+
+  // Standalone 24h Smart Schedule & Time Sync (persisted in NVS)
+  Preferences _prefs;
+  bool     _smartEnabled;
+  bool     _intakeSensorEnabled;
+  uint8_t  _hourlyMin[24];
+  uint8_t  _hourlyTarget[24];
+  uint32_t _waterCutMask;
+  uint32_t _powerCutMask;
+  bool     _hasTimeSync;
+  uint8_t  _syncedHour;
+  uint8_t  _syncedMin;
+  uint8_t  _syncedSec;
+  uint32_t _timeSyncMillis;
 };
 
 #endif /* SYSTEM_MANAGER_H */

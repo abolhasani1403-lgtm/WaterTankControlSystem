@@ -67,6 +67,32 @@
                     android:layout_height="wrap_content"
                     android:checked="true"
                     android:text="مدیریت هوشمند خودکار آستانه‌های پمپ فعال باشد" />
+
+                <CheckBox
+                    android:id="@+id/cbIntakeSensorEnabled"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="false"
+                    android:text="سنسور تشخیص آب ورودی قبل از پمپ فعال است (پرشر سوئیچ / خازنی)" />
+
+                <TextView
+                    android:id="@+id/tvSeasonalStats"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_xs"
+                    android:background="@drawable/bg_status_tile"
+                    android:padding="8dp"
+                    android:text="لاگ بلندمدت SQLite و تحلیل فصلی: آماده ثبت"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSyncToEsp32"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_s"
+                    android:text="ارسال برنامه ۲۴ ساعته و ساعت به ESP32" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

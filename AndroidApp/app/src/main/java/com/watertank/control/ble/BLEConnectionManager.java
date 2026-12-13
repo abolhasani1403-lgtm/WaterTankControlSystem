@@ -153,7 +153,8 @@ public class BLEConnectionManager implements BLEManager.Listener {
                 : Math.max(lowThresh + 5, Math.min(100, settings.highLevelPct));
 
         float drainRate = aiOn ? Math.max(0.4f, smartMgr.getConsumptionPctForHour(activeHour) / 8.0f) : 1.0f;
-        boolean flowOkNow = !waterCut;
+        boolean intakeOkNow = !smartMgr.isIntakeSensorEnabled() || !waterCut;
+        boolean flowOkNow = !waterCut && intakeOkNow;
 
         if (powerCut) {
             demoPumpOn = false;
@@ -214,7 +215,8 @@ public class BLEConnectionManager implements BLEManager.Listener {
         // Periodically feed EMA 7x24 learning matrix in Demo Mode
         if (aiOn && (demoTickCount % 15 == 0)) {
             float estHourlyCons = drainRate * 8.0f;
-            smartMgr.recordConsumptionSample(smartMgr.getTodayPersianDow(), activeHour, estHourlyCons);
+            smartMgr.recordConsumptionSample(smartMgr.getTodayPersianDow(), activeHour,
+                    estHourlyCons, demoLevelPct, intakeOkNow);
         }
         long uptime = System.currentTimeMillis() - demoStartMs;
         int pctInt = Math.round(demoLevelPct);
@@ -268,6 +270,9 @@ public class BLEConnectionManager implements BLEManager.Listener {
         t.nrfLinkUp = true;
         t.nrfQuality = 94;
         t.rssi = -56 - (demoTickCount % 5);
+        t.intakeWaterOk = intakeOkNow;
+        t.espHour = activeHour;
+        t.smartActive = aiOn;
         t.volumeLiters = settings.computeVolumeLiters(levelMm);
         lastTelemetry = t;
 
@@ -325,9 +330,24 @@ public class BLEConnectionManager implements BLEManager.Listener {
 
     // ---- BLEManager.Listener ----
 
+    public void syncScheduleToEsp32Async(final java.util.function.Consumer<Boolean> cb) {
+        if (demoMode || ble.getState() != BLEManager.State.READY) {
+            if (cb != null) demoHandler.post(() -> cb.accept(false));
+            return;
+        }
+        final String json = SmartScheduleManager.getInstance(appContext).buildEspScheduleJson();
+        new Thread(() -> {
+            boolean ok = ble.sendJson(json);
+            if (cb != null) demoHandler.post(() -> cb.accept(ok));
+        }).start();
+    }
+
     @Override
     public void onConnectionStateChanged(BLEManager.State state) {
         if (demoMode) return;
+        if (state == BLEManager.State.READY) {
+            syncScheduleToEsp32Async(null);
+        }
         for (DataListener l : new ArrayList<>(listeners)) {
             l.onConnectionStateChanged(state);
         }

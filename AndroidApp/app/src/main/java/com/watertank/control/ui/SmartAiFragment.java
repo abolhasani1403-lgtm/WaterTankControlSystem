@@ -31,12 +31,12 @@ import java.util.Locale;
  */
 public class SmartAiFragment extends Fragment {
 
-    private TextView tvSmartPhase, tvSmartThresholds, tvProbeAndFallbackStatus;
+    private TextView tvSmartPhase, tvSmartThresholds, tvProbeAndFallbackStatus, tvSeasonalStats;
     private TextView tvSimHourLabel, tvAiSummary, tvSelectedDateInfo, tvSpecialDatesList;
-    private CheckBox cbAiEnabled, cbUseSimHour, cbIsHoliday;
+    private CheckBox cbAiEnabled, cbIntakeSensorEnabled, cbUseSimHour, cbIsHoliday;
     private SeekBar seekSimHour;
     private CalendarView calendarSpecialDays;
-    private MaterialButton btnToggleSpecialDay, btnRunAiAnalyze;
+    private MaterialButton btnToggleSpecialDay, btnSyncToEsp32, btnRunAiAnalyze;
     private TextInputEditText etWaterCutHours, etPowerCutHours, etApiKey, etApiModel, etApiUrl;
 
     private SmartScheduleManager smartMgr;
@@ -58,7 +58,10 @@ public class SmartAiFragment extends Fragment {
         tvSelectedDateInfo = v.findViewById(R.id.tvSelectedDateInfo);
         tvSpecialDatesList = v.findViewById(R.id.tvSpecialDatesList);
 
+        tvSeasonalStats = v.findViewById(R.id.tvSeasonalStats);
         cbAiEnabled = v.findViewById(R.id.cbAiEnabled);
+        cbIntakeSensorEnabled = v.findViewById(R.id.cbIntakeSensorEnabled);
+        btnSyncToEsp32 = v.findViewById(R.id.btnSyncToEsp32);
         cbUseSimHour = v.findViewById(R.id.cbUseSimHour);
         cbIsHoliday = v.findViewById(R.id.cbIsHoliday);
         seekSimHour = v.findViewById(R.id.seekSimHour);
@@ -91,6 +94,7 @@ public class SmartAiFragment extends Fragment {
             updateCalendarInfo();
             updateStatusCard();
             BLEConnectionManager.getInstance(requireContext()).refreshDemoFromSettings();
+        BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(null);
             String msg = marked
                     ? "تاریخ " + selectedDateKey + " به‌عنوان روز خاص (مصرف بالا) ثبت شد"
                     : "علامت روز خاص از تاریخ " + selectedDateKey + " برداشته شد";
@@ -117,6 +121,20 @@ public class SmartAiFragment extends Fragment {
             updateStatusCard();
         });
 
+        btnSyncToEsp32.setOnClickListener(btn -> {
+            smartMgr.setAiEnabled(cbAiEnabled.isChecked());
+        smartMgr.setIntakeSensorEnabled(cbIntakeSensorEnabled.isChecked());
+            smartMgr.setIntakeSensorEnabled(cbIntakeSensorEnabled.isChecked());
+            smartMgr.recomputeLocalSchedule();
+            BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(ok -> {
+                if (!isAdded()) return;
+                Toast.makeText(requireContext(),
+                        ok ? "برنامه ۲۴ ساعته و ساعت روی ESP32 ذخیره شد"
+                           : "بلوتوث متصل نیست؛ برنامه در اتصال بعدی خودکار ارسال می‌شود",
+                        Toast.LENGTH_SHORT).show();
+            });
+        });
+
         btnRunAiAnalyze.setOnClickListener(btn -> saveAndRunAi());
 
         return v;
@@ -124,6 +142,7 @@ public class SmartAiFragment extends Fragment {
 
     private void populateUi() {
         cbAiEnabled.setChecked(smartMgr.isAiEnabled());
+        cbIntakeSensorEnabled.setChecked(smartMgr.isIntakeSensorEnabled());
         cbUseSimHour.setChecked(smartMgr.isDemoUseSimHour());
         cbIsHoliday.setChecked(smartMgr.isHoliday());
         seekSimHour.setProgress(smartMgr.getDemoSimHour());
@@ -194,6 +213,7 @@ public class SmartAiFragment extends Fragment {
         String extra = smartMgr.isSpikeBoostActive() ? " | " + smartMgr.getLastSpikeInfo() : "";
         tvProbeAndFallbackStatus.setText(
                 smartMgr.getProbeStatusText(h) + "\n" + smartMgr.getControlModeStatus(connected) + extra);
+        tvSeasonalStats.setText(smartMgr.getHistorySummaryFa());
     }
 
     private void saveAndRunAi() {

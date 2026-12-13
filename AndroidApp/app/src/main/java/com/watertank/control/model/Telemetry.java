@@ -24,6 +24,9 @@ public class Telemetry {
     public int     remoteWdResets;
     public int     remoteNrfQ;
     public int     supplyMv;
+    public boolean intakeWaterOk = true;
+    public int     espHour = -1;
+    public boolean smartActive = false;
 
     // Aggregated
     public int     alarms;

@@ -70,7 +70,8 @@ enum PumpReason : uint8_t {
   REASON_MISMATCH      = 0x07u,
   REASON_FLOW_TIMEOUT  = 0x08u,
   REASON_EMERGENCY     = 0x09u,
-  REASON_AUTO_RETRY    = 0x0Au
+  REASON_AUTO_RETRY    = 0x0Au,
+  REASON_NO_INTAKE_WATER = 0x0Bu
 };
 
 /* ---- Alarm Flags (bit field) ---- */
@@ -161,7 +162,8 @@ struct StatusRspPayload {
   uint8_t  firmwareMajor;
   uint8_t  firmwareMinor;
   uint8_t  firmwarePatch;
-  uint8_t  reserved[10];
+  uint8_t  intakeWaterPresent; // 1=water present at intake, 0=dry
+  uint8_t  reserved[9];
 };
 #pragma pack(pop)
 static_assert(sizeof(StatusRspPayload) <= NRF_PAYLOAD_SIZE, "StatusRspPayload too big");
@@ -175,7 +177,8 @@ struct ConfigUpdatePayload {
   uint16_t flowPulsePerLiter;  // YF-S201 = ~450 (needs uint16_t, 450 > 255)
   uint8_t  pumpActiveHigh;     // 1 = active high relay
   uint8_t  enableWatchdog;     // 1/0
-  uint8_t  reserved[17];
+  uint8_t  intakeSensorEnabled;// 1/0
+  uint8_t  reserved[16];
 };
 #pragma pack(pop)
 static_assert(sizeof(ConfigUpdatePayload) <= NRF_PAYLOAD_SIZE, "ConfigUpdatePayload too big");

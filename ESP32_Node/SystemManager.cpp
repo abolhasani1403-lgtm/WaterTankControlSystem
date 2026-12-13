@@ -20,7 +20,20 @@ SystemManager::SystemManager()
   , _wdtReset(false)
   , _autoPumpState(false)
   , _lastAutoCheckMs(0)
+  , _smartEnabled(false)
+  , _intakeSensorEnabled(false)
+  , _waterCutMask(0)
+  , _powerCutMask(0)
+  , _hasTimeSync(false)
+  , _syncedHour(12)
+  , _syncedMin(0)
+  , _syncedSec(0)
+  , _timeSyncMillis(0)
 {
+  for (int i = 0; i < 24; i++) {
+    _hourlyMin[i] = DEFAULT_LOW_LEVEL_PCT;
+    _hourlyTarget[i] = DEFAULT_HIGH_LEVEL_PCT;
+  }
   memset(&_remoteStatus, 0, sizeof(_remoteStatus));
   memset(&_lastSensorData, 0, sizeof(_lastSensorData));
 }
@@ -70,7 +83,8 @@ void SystemManager::begin() {
   DBG_PRINTLN("[SYS] BLE advertising started");
   yield();
 
-  // Apply defaults to sub-managers
+  // Load persisted 24h smart schedule from NVS & apply defaults
+  loadSmartSchedule();
   applySettings();
   yield();
 
@@ -184,11 +198,10 @@ void SystemManager::update() {
       // ESP32 is running, BLE is advertising, but no app connected yet.
       // We DON'T touch NRF or pump in this state - safety first!
       // Only feed watchdog and wait for app connection.
-      if (_ble.isConnected()) {
+      if (_ble.isConnected() || _smartEnabled) {
         _state = SystemState::APP_CONNECTED;
-        DBG_PRINTLN("[SYS] State: APP_CONNECTED - app connected, checking NRF...");
-        // Send a status update to app
-        sendStatus();
+        DBG_PRINTLN("[SYS] State: APP_CONNECTED - checking NRF...");
+        if (_ble.isConnected()) sendStatus();
       }
       break;
     }
@@ -330,22 +343,34 @@ void SystemManager::update() {
         bool reedLowClosed  = _sensors.getFloatLow();
         bool reedHighClosed = _sensors.getFloatHigh();
 
+        uint8_t activeLow  = _settings.lowLevelPct;
+        uint8_t activeHigh = _settings.highLevelPct;
+        bool powerCutNow   = false;
+        if (_smartEnabled && _hasTimeSync) {
+          uint8_t h = getCurrentHour();
+          activeLow  = _hourlyMin[h];
+          activeHigh = _hourlyTarget[h];
+          powerCutNow = ((_powerCutMask >> h) & 1u) != 0;
+        }
+        bool intakeDry = _intakeSensorEnabled && _hasRemoteStatus && (_remoteStatus.intakeWaterPresent == 0);
+
         bool wantOn  = false;
         bool wantOff = false;
 
-        if (mode == SENSOR_MODE_FLOAT) {
-          // Reed switches only: ON when lower reed opens, OFF when upper reed closes
+        if (powerCutNow || intakeDry) {
+          wantOff = true;
+          wantOn  = false;
+        } else if (mode == SENSOR_MODE_FLOAT) {
           wantOn  = !reedLowClosed;
           wantOff = reedHighClosed;
         } else if (mode == SENSOR_MODE_ULTRASONIC) {
           if (pct != 255) {
-            wantOn  = (pct <= _settings.lowLevelPct);
-            wantOff = (pct >= _settings.highLevelPct);
+            wantOn  = (pct <= activeLow);
+            wantOff = (pct >= activeHigh);
           }
         } else {
-          // Hybrid: tighter-band priority (whichever sensor/switch triggers first keeps band narrower)
-          wantOn  = (!reedLowClosed) || (pct != 255 && pct <= _settings.lowLevelPct);
-          wantOff = reedHighClosed   || (pct != 255 && pct >= _settings.highLevelPct);
+          wantOn  = (!reedLowClosed) || (pct != 255 && pct <= activeLow);
+          wantOff = reedHighClosed   || (pct != 255 && pct >= activeHigh);
         }
 
         if (_autoPumpState && wantOff) {
@@ -534,9 +559,74 @@ void SystemManager::handleAppJson(const String& json) {
     cfg.pumpActiveHigh    = _settings.pumpActiveHigh;
     cfg.flowPulsePerLiter = _settings.flowPulsePerLiter;
     cfg.enableWatchdog    = _settings.enableWatchdog;
+    cfg.intakeSensorEnabled = _intakeSensorEnabled ? 1 : 0;
     _nrf.sendConfigUpdate(cfg);
 
     _ble.sendJson("{\"type\":\"ack\",\"msg\":\"settings_applied\"}");
+    return;
+  }
+
+  if (type == "set_schedule") {
+    _smartEnabled = SimpleJsonParser::getBool(json, "enabled", _smartEnabled);
+    _intakeSensorEnabled = SimpleJsonParser::getBool(json, "intakeSensorEnabled", _intakeSensorEnabled);
+    int hr = SimpleJsonParser::getInt(json, "hour", -1);
+    int mn = SimpleJsonParser::getInt(json, "minute", 0);
+    int sc = SimpleJsonParser::getInt(json, "second", 0);
+    if (hr >= 0 && hr < 24) {
+      _syncedHour = (uint8_t)hr;
+      _syncedMin  = (uint8_t)constrain(mn, 0, 59);
+      _syncedSec  = (uint8_t)constrain(sc, 0, 59);
+      _timeSyncMillis = millis();
+      _hasTimeSync = true;
+    }
+    String wMask = SimpleJsonParser::getString(json, "waterCutMask");
+    if (wMask.length() > 0) _waterCutMask = (uint32_t)strtoul(wMask.c_str(), nullptr, 10);
+    String pMask = SimpleJsonParser::getString(json, "powerCutMask");
+    if (pMask.length() > 0) _powerCutMask = (uint32_t)strtoul(pMask.c_str(), nullptr, 10);
+
+    String minStr = SimpleJsonParser::getString(json, "min");
+    if (minStr.length() > 0) {
+      int idx = 0;
+      int start = 0;
+      while (idx < 24 && start <= (int)minStr.length()) {
+        int comma = minStr.indexOf(',', start);
+        String tok = (comma < 0) ? minStr.substring(start) : minStr.substring(start, comma);
+        int val = tok.toInt();
+        if (val >= 10 && val <= 95) _hourlyMin[idx] = (uint8_t)val;
+        idx++;
+        if (comma < 0) break;
+        start = comma + 1;
+      }
+    }
+    String tgtStr = SimpleJsonParser::getString(json, "target");
+    if (tgtStr.length() > 0) {
+      int idx = 0;
+      int start = 0;
+      while (idx < 24 && start <= (int)tgtStr.length()) {
+        int comma = tgtStr.indexOf(',', start);
+        String tok = (comma < 0) ? tgtStr.substring(start) : tgtStr.substring(start, comma);
+        int val = tok.toInt();
+        if (val >= 20 && val <= 100) _hourlyTarget[idx] = (uint8_t)val;
+        idx++;
+        if (comma < 0) break;
+        start = comma + 1;
+      }
+    }
+
+    saveSmartSchedule();
+
+    ConfigUpdatePayload cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.flowCheckSec        = _settings.flowCheckSec;
+    cfg.pumpRetryMin        = _settings.pumpRetryMin;
+    cfg.nrfTimeoutMs        = _settings.nrfTimeoutMs;
+    cfg.pumpActiveHigh      = _settings.pumpActiveHigh;
+    cfg.flowPulsePerLiter   = _settings.flowPulsePerLiter;
+    cfg.enableWatchdog      = _settings.enableWatchdog;
+    cfg.intakeSensorEnabled = _intakeSensorEnabled ? 1 : 0;
+    _nrf.sendConfigUpdate(cfg);
+
+    _ble.sendJson("{\"type\":\"ack\",\"msg\":\"schedule_saved\"}");
     return;
   }
 
@@ -584,6 +674,9 @@ void SystemManager::sendTelemetry() {
   b.add("nrfLinkUp",    _nrf.isLinkUp());
   b.add("nrfQuality",   (uint32_t)_nrf.getQuality());
   b.add("rssi",         (uint32_t)_nrf.getRssi());
+  b.add("intakeWaterOk",_hasRemoteStatus ? (_remoteStatus.intakeWaterPresent != 0) : true);
+  b.add("espHour",      (int)getCurrentHour());
+  b.add("smartActive",  _smartEnabled);
   b.endObject();
   _ble.sendJson(b.toString());
 }
@@ -715,4 +808,44 @@ void SystemManager::sendAlarmJson(uint16_t flags, uint8_t code) {
   b.add("timestamp", (uint32_t)millis());
   b.endObject();
   _ble.sendJson(b.toString());
+}
+
+uint8_t SystemManager::getCurrentHour() const {
+  if (!_hasTimeSync) return 12;
+  uint32_t elapsedSec = (millis() - _timeSyncMillis) / 1000u;
+  uint32_t totalSec = (uint32_t)_syncedHour * 3600u + (uint32_t)_syncedMin * 60u + (uint32_t)_syncedSec + elapsedSec;
+  return (uint8_t)((totalSec / 3600u) % 24u);
+}
+
+void SystemManager::loadSmartSchedule() {
+  if (_prefs.begin("wt_smart", true)) {
+    _smartEnabled        = _prefs.getBool("en", false);
+    _intakeSensorEnabled = _prefs.getBool("intake", false);
+    _waterCutMask        = _prefs.getUInt("wmask", 0);
+    _powerCutMask        = _prefs.getUInt("pmask", 0);
+    _syncedHour          = _prefs.getUChar("hr", 12);
+    _hasTimeSync         = _prefs.getBool("tsync", false);
+    _timeSyncMillis      = millis();
+    if (_prefs.getBytesLength("min24") == 24) {
+      _prefs.getBytes("min24", _hourlyMin, 24);
+    }
+    if (_prefs.getBytesLength("tgt24") == 24) {
+      _prefs.getBytes("tgt24", _hourlyTarget, 24);
+    }
+    _prefs.end();
+  }
+}
+
+void SystemManager::saveSmartSchedule() {
+  if (_prefs.begin("wt_smart", false)) {
+    _prefs.putBool("en", _smartEnabled);
+    _prefs.putBool("intake", _intakeSensorEnabled);
+    _prefs.putUInt("wmask", _waterCutMask);
+    _prefs.putUInt("pmask", _powerCutMask);
+    _prefs.putUChar("hr", _syncedHour);
+    _prefs.putBool("tsync", _hasTimeSync);
+    _prefs.putBytes("min24", _hourlyMin, 24);
+    _prefs.putBytes("tgt24", _hourlyTarget, 24);
+    _prefs.end();
+  }
 }
