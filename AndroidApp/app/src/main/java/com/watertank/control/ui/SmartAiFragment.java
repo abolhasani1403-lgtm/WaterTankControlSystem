@@ -21,6 +21,8 @@ import androidx.fragment.app.Fragment;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.watertank.control.R;
+import com.watertank.control.ai.BaleNotificationManager;
+import com.watertank.control.ai.DepletionAlertEngine;
 import com.watertank.control.ai.SmartScheduleManager;
 import com.watertank.control.ble.BLEConnectionManager;
 import com.watertank.control.ble.BLEManager;
@@ -35,13 +37,13 @@ import java.util.Locale;
  */
 public class SmartAiFragment extends Fragment {
 
-    private TextView tvSmartPhase, tvSmartThresholds, tvProbeAndFallbackStatus, tvSeasonalStats;
+    private TextView tvSmartPhase, tvSmartThresholds, tvProbeAndFallbackStatus, tvSeasonalStats, tvDepletionStatus;
     private TextView tvSimHourLabel, tvAiSummary, tvSelectedDateInfo, tvSpecialDatesList, tvJalaliMonthYear;
-    private CheckBox cbAiEnabled, cbIntakeSensorEnabled, cbUseSimHour, cbIsHoliday;
+    private CheckBox cbAiEnabled, cbIntakeSensorEnabled, cbUseSimHour, cbIsHoliday, cbNotifyPhone, cbBaleEnabled;
     private SeekBar seekSimHour;
     private GridLayout gridShamsiCalendar;
-    private MaterialButton btnPrevMonth, btnNextMonth, btnToggleSpecialDay, btnSyncToEsp32, btnRunAiAnalyze;
-    private TextInputEditText etWaterCutHours, etPowerCutHours, etApiKey, etApiModel, etApiUrl;
+    private MaterialButton btnPrevMonth, btnNextMonth, btnToggleSpecialDay, btnSyncToEsp32, btnTestBale, btnRunAiAnalyze;
+    private TextInputEditText etWaterCutHours, etPowerCutHours, etApiKey, etApiModel, etApiUrl, etBaleToken, etBaleChatId;
 
     private SmartScheduleManager smartMgr;
 
@@ -62,6 +64,7 @@ public class SmartAiFragment extends Fragment {
         tvSmartThresholds = v.findViewById(R.id.tvSmartThresholds);
         tvProbeAndFallbackStatus = v.findViewById(R.id.tvProbeAndFallbackStatus);
         tvSeasonalStats = v.findViewById(R.id.tvSeasonalStats);
+        tvDepletionStatus = v.findViewById(R.id.tvDepletionStatus);
         tvSimHourLabel = v.findViewById(R.id.tvSimHourLabel);
         tvAiSummary = v.findViewById(R.id.tvAiSummary);
         tvSelectedDateInfo = v.findViewById(R.id.tvSelectedDateInfo);
@@ -69,6 +72,8 @@ public class SmartAiFragment extends Fragment {
         tvJalaliMonthYear = v.findViewById(R.id.tvJalaliMonthYear);
 
         cbAiEnabled = v.findViewById(R.id.cbAiEnabled);
+        cbNotifyPhone = v.findViewById(R.id.cbNotifyPhone);
+        cbBaleEnabled = v.findViewById(R.id.cbBaleEnabled);
         cbIntakeSensorEnabled = v.findViewById(R.id.cbIntakeSensorEnabled);
         cbUseSimHour = v.findViewById(R.id.cbUseSimHour);
         cbIsHoliday = v.findViewById(R.id.cbIsHoliday);
@@ -79,12 +84,15 @@ public class SmartAiFragment extends Fragment {
         btnNextMonth = v.findViewById(R.id.btnNextMonth);
         btnToggleSpecialDay = v.findViewById(R.id.btnToggleSpecialDay);
         btnSyncToEsp32 = v.findViewById(R.id.btnSyncToEsp32);
+        btnTestBale = v.findViewById(R.id.btnTestBale);
 
         etWaterCutHours = v.findViewById(R.id.etWaterCutHours);
         etPowerCutHours = v.findViewById(R.id.etPowerCutHours);
         etApiKey = v.findViewById(R.id.etApiKey);
         etApiModel = v.findViewById(R.id.etApiModel);
         etApiUrl = v.findViewById(R.id.etApiUrl);
+        etBaleToken = v.findViewById(R.id.etBaleToken);
+        etBaleChatId = v.findViewById(R.id.etBaleChatId);
         btnRunAiAnalyze = v.findViewById(R.id.btnRunAiAnalyze);
 
         int[] todayJ = PersianCalendarHelper.getTodayJalaliTehran();
@@ -130,7 +138,13 @@ public class SmartAiFragment extends Fragment {
         btnSyncToEsp32.setOnClickListener(btn -> {
             smartMgr.setAiEnabled(cbAiEnabled.isChecked());
             smartMgr.setIntakeSensorEnabled(cbIntakeSensorEnabled.isChecked());
-            smartMgr.recomputeLocalSchedule();
+            BaleNotificationManager bm = BaleNotificationManager.getInstance(requireContext());
+        bm.setPhoneNotifyEnabled(cbNotifyPhone.isChecked());
+        bm.setBaleEnabled(cbBaleEnabled.isChecked());
+        bm.setBaleToken(getTxt(etBaleToken));
+        bm.setBaleChatId(getTxt(etBaleChatId));
+        bm.save();
+        smartMgr.recomputeLocalSchedule();
             BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(ok -> {
                 if (!isAdded()) return;
                 Toast.makeText(requireContext(),
@@ -160,6 +174,21 @@ public class SmartAiFragment extends Fragment {
             updateStatusCard();
         });
 
+        btnTestBale.setOnClickListener(btn -> {
+            BaleNotificationManager bm = BaleNotificationManager.getInstance(requireContext());
+            bm.setPhoneNotifyEnabled(cbNotifyPhone.isChecked());
+            bm.setBaleEnabled(cbBaleEnabled.isChecked());
+            bm.setBaleToken(getTxt(etBaleToken));
+            bm.setBaleChatId(getTxt(etBaleChatId));
+            bm.save();
+            bm.sendAlert("تست سیستم هشدار مخزن",
+                    "ارتباط سیستم کنترل مخزن (۱۰ واحد) با پیام‌رسان بله و نوتیفیکیشن برقرار است.",
+                    (ok, detail) -> {
+                        if (!isAdded()) return;
+                        Toast.makeText(requireContext(), detail, Toast.LENGTH_LONG).show();
+                    });
+        });
+
         btnRunAiAnalyze.setOnClickListener(btn -> saveAndRunAi());
 
         return v;
@@ -177,6 +206,11 @@ public class SmartAiFragment extends Fragment {
         etApiModel.setText(smartMgr.getApiModel());
         etApiUrl.setText(smartMgr.getApiUrl());
         tvAiSummary.setText(smartMgr.getAiSummary());
+        BaleNotificationManager bm = BaleNotificationManager.getInstance(requireContext());
+        cbNotifyPhone.setChecked(bm.isPhoneNotifyEnabled());
+        cbBaleEnabled.setChecked(bm.isBaleEnabled());
+        etBaleToken.setText(bm.getBaleToken());
+        etBaleChatId.setText(bm.getBaleChatId());
         renderShamsiCalendar();
         updateCalendarInfo();
         updateStatusCard();
@@ -329,6 +363,7 @@ public class SmartAiFragment extends Fragment {
         tvProbeAndFallbackStatus.setText(
                 smartMgr.getProbeStatusText(h) + "\n" + smartMgr.getControlModeStatus(connected) + extra);
         tvSeasonalStats.setText(smartMgr.getHistorySummaryFa());
+        tvDepletionStatus.setText(DepletionAlertEngine.getInstance(requireContext()).getStatusSummaryFa());
     }
 
     private void saveAndRunAi() {

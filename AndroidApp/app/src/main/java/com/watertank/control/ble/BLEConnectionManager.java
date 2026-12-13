@@ -11,6 +11,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.watertank.control.ai.DepletionAlertEngine;
 import com.watertank.control.ai.SmartScheduleManager;
 import com.watertank.control.model.AlarmEvent;
 import com.watertank.control.model.AppSettings;
@@ -275,6 +276,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
         t.smartActive = aiOn;
         t.volumeLiters = settings.computeVolumeLiters(levelMm);
         lastTelemetry = t;
+        DepletionAlertEngine.getInstance(appContext).onTelemetry(t, settings, smartMgr);
 
         // Also update Diagnostics & Status so all tabs show live demo data
         Diagnostics d = new Diagnostics();
@@ -360,6 +362,10 @@ public class BLEConnectionManager implements BLEManager.Listener {
         switch (type) {
             case JsonParser.MSG_TELEMETRY: {
                 lastTelemetry = JsonParser.parseTelemetry(json);
+                AppSettings curSet = new SettingsStorage(appContext).load();
+                lastTelemetry.volumeLiters = curSet.computeVolumeLiters(lastTelemetry.levelMm);
+                DepletionAlertEngine.getInstance(appContext).onTelemetry(
+                        lastTelemetry, curSet, SmartScheduleManager.getInstance(appContext));
                 for (DataListener l : new ArrayList<>(listeners)) {
                     l.onTelemetry(lastTelemetry);
                 }
