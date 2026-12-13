@@ -2,19 +2,24 @@ package com.watertank.control.ble;
 
 /**
  * Singleton wrapper around BLEManager so all fragments share a single
- * connection and listener multiplexer.
+ * connection and listener multiplexer. Includes built-in Demo Mode simulator.
  *
  * Author: Ehsan Abolhasani (احسان ابوالحسنی)
  */
 
 import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
 
 import com.watertank.control.model.AlarmEvent;
+import com.watertank.control.model.AppSettings;
 import com.watertank.control.model.Diagnostics;
 import com.watertank.control.model.SystemStatus;
 import com.watertank.control.model.Telemetry;
 import com.watertank.control.util.AlarmHistory;
+import com.watertank.control.util.Constants;
 import com.watertank.control.util.JsonParser;
+import com.watertank.control.util.SettingsStorage;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,14 +37,35 @@ public class BLEConnectionManager implements BLEManager.Listener {
 
     private static volatile BLEConnectionManager INSTANCE;
 
+    private final Context appContext;
     private final BLEManager ble;
     private final List<DataListener> listeners = new ArrayList<>();
     private Telemetry lastTelemetry = Telemetry.empty();
     private SystemStatus lastStatus = SystemStatus.empty();
     private Diagnostics lastDiagnostics = new Diagnostics();
 
+    // ---- Demo Mode simulator state ----
+    private boolean demoMode = false;
+    private final Handler demoHandler = new Handler(Looper.getMainLooper());
+    private float demoLevelPct = 42f;
+    private boolean demoPumpOn = true;
+    private boolean demoAutoMode = true;
+    private int demoAlarms = 0;
+    private long demoStartMs = 0L;
+    private int demoTickCount = 0;
+
+    private final Runnable demoRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!demoMode) return;
+            emitDemoTick();
+            demoHandler.postDelayed(this, 1000L);
+        }
+    };
+
     private BLEConnectionManager(Context ctx) {
-        ble = new BLEManager(ctx.getApplicationContext());
+        this.appContext = ctx.getApplicationContext();
+        ble = new BLEManager(appContext);
         ble.setListener(this);
     }
 
@@ -66,11 +92,165 @@ public class BLEConnectionManager implements BLEManager.Listener {
     public SystemStatus getLastStatus() { return lastStatus; }
     public Diagnostics getLastDiagnostics() { return lastDiagnostics; }
 
+    // ---- Demo Mode control ----
+
+    public boolean isDemoMode() {
+        return demoMode;
+    }
+
+    public void startDemoMode() {
+        if (demoMode) return;
+        if (ble.getState() != BLEManager.State.DISCONNECTED) {
+            ble.disconnect();
+        }
+        demoMode = true;
+        demoLevelPct = 42f;
+        demoPumpOn = true;
+        demoAutoMode = true;
+        demoAlarms = 0;
+        demoStartMs = System.currentTimeMillis();
+        demoTickCount = 0;
+
+        for (DataListener l : new ArrayList<>(listeners)) {
+            l.onConnectionStateChanged(BLEManager.State.READY);
+        }
+        demoHandler.removeCallbacks(demoRunnable);
+        emitDemoTick();
+        demoHandler.postDelayed(demoRunnable, 1000L);
+    }
+
+    public void stopDemoMode() {
+        if (!demoMode) return;
+        demoMode = false;
+        demoHandler.removeCallbacks(demoRunnable);
+        lastTelemetry = Telemetry.empty();
+        for (DataListener l : new ArrayList<>(listeners)) {
+            l.onConnectionStateChanged(BLEManager.State.DISCONNECTED);
+        }
+    }
+
+    private void emitDemoTick() {
+        if (!demoMode) return;
+        AppSettings settings = new SettingsStorage(appContext).load();
+        int lowThresh = Math.max(5, Math.min(90, settings.lowLevelPct));
+        int highThresh = Math.max(lowThresh + 5, Math.min(100, settings.highLevelPct));
+
+        if (demoPumpOn && demoAlarms == 0) {
+            demoLevelPct += 2.2f;
+        } else {
+            demoLevelPct -= 1.0f;
+        }
+        if (demoLevelPct > 100f) demoLevelPct = 100f;
+        if (demoLevelPct < 0f) demoLevelPct = 0f;
+
+        if (demoAutoMode && demoAlarms == 0) {
+            if (demoLevelPct >= highThresh) {
+                demoPumpOn = false;
+            } else if (demoLevelPct <= lowThresh) {
+                demoPumpOn = true;
+            }
+        }
+
+        demoTickCount++;
+        long uptime = System.currentTimeMillis() - demoStartMs;
+        int pctInt = Math.round(demoLevelPct);
+        int tankH = settings.tankHeightMm > 0 ? settings.tankHeightMm : Constants.DEFAULT_TANK_HEIGHT;
+        int levelMm = Math.round(tankH * (demoLevelPct / 100f));
+
+        Telemetry t = new Telemetry();
+        t.uptimeMs = uptime;
+        t.levelMm = levelMm;
+        t.levelPct = pctInt;
+        t.usMm = Math.max(settings.fullDistanceMm, tankH - levelMm + settings.sensorOffsetMm);
+        t.usValid = true;
+        t.floatLow = (pctInt <= lowThresh);
+        t.floatHigh = (pctInt >= highThresh);
+        t.mismatch = false;
+        t.sensorMode = settings.sensorMode;
+
+        t.pumpState = demoPumpOn;
+        t.flowDetected = demoPumpOn;
+        t.flowRateMlMin = demoPumpOn ? 18500 : 0;
+        t.pumpMinutes = demoTickCount / 60;
+        t.remoteAlarms = demoAlarms;
+        t.remoteWdResets = 0;
+        t.remoteNrfQ = 94;
+        t.supplyMv = 5020;
+
+        t.alarms = demoAlarms;
+        if (demoAlarms == Constants.ALARM_EMERGENCY) {
+            t.systemState = Constants.STATE_EMERGENCY;
+        } else if (demoAlarms != 0) {
+            t.systemState = Constants.STATE_ALARM;
+        } else if (demoPumpOn) {
+            t.systemState = Constants.STATE_PUMP_RUNNING;
+        } else {
+            t.systemState = Constants.STATE_SYSTEM_READY;
+        }
+        t.bleConnected = true;
+        t.nrfLinkUp = true;
+        t.nrfQuality = 94;
+        t.rssi = -56 - (demoTickCount % 5);
+        t.volumeLiters = settings.computeVolumeLiters(levelMm);
+        lastTelemetry = t;
+
+        // Also update Diagnostics & Status so all tabs show live demo data
+        Diagnostics d = new Diagnostics();
+        d.fwVersion = "1.0.0-DEMO";
+        d.fwAuthor = Constants.DEVELOPER_NAME;
+        d.buildDate = "2026-07-07";
+        d.uptimeMs = uptime;
+        d.resetReason = "Demo Simulator";
+        d.wdtReset = false;
+        d.bootCount = 1;
+        d.freeHeap = 184320L;
+        d.chipModel = "ESP32-Demo";
+        d.chipRev = 3;
+        d.cpuFreqMHz = 240;
+        d.flashSize = 4194304L;
+        d.nrfTxTotal = demoTickCount * 2L;
+        d.nrfTxFailed = 0L;
+        d.nrfRxCount = demoTickCount * 2L;
+        d.nrfQuality = t.nrfQuality;
+        d.nrfRssi = t.rssi;
+        d.nrfLastRxMs = 120L;
+        d.alarms = demoAlarms;
+        lastDiagnostics = d;
+
+        SystemStatus s = new SystemStatus();
+        s.fwVersion = d.fwVersion;
+        s.author = Constants.DEVELOPER_NAME;
+        s.uptimeMs = uptime;
+        s.state = t.systemState;
+        s.alarms = demoAlarms;
+        s.sensorMode = t.sensorMode;
+        s.usMm = t.usMm;
+        s.usValid = true;
+        s.floatLow = t.floatLow;
+        s.floatHigh = t.floatHigh;
+        s.levelMm = t.levelMm;
+        s.levelPct = t.levelPct;
+        s.nrfLinkUp = true;
+        s.nrfQuality = t.nrfQuality;
+        s.rssi = t.rssi;
+        s.pumpState = t.pumpState;
+        s.flowDetected = t.flowDetected;
+        s.flowRateMlMin = t.flowRateMlMin;
+        s.settings = settings;
+        lastStatus = s;
+
+        for (DataListener l : new ArrayList<>(listeners)) {
+            l.onTelemetry(t);
+            l.onDiagnostics(d);
+            l.onStatus(s);
+        }
+    }
+
     // ---- BLEManager.Listener ----
 
     @Override
     public void onConnectionStateChanged(BLEManager.State state) {
-        // Notify listeners on main thread (BLEManager already does this)
+        if (demoMode) return;
         for (DataListener l : new ArrayList<>(listeners)) {
             l.onConnectionStateChanged(state);
         }
@@ -78,6 +258,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
 
     @Override
     public void onDataReceived(String json) {
+        if (demoMode) return;
         String type = JsonParser.getType(json);
         switch (type) {
             case JsonParser.MSG_TELEMETRY: {
@@ -85,7 +266,6 @@ public class BLEConnectionManager implements BLEManager.Listener {
                 for (DataListener l : new ArrayList<>(listeners)) {
                     l.onTelemetry(lastTelemetry);
                 }
-                // Auto-record alarms if any new
                 if (lastTelemetry.alarms != 0) {
                     AlarmEvent e = new AlarmEvent(
                         lastTelemetry.alarms, 0, System.currentTimeMillis());
@@ -118,7 +298,6 @@ public class BLEConnectionManager implements BLEManager.Listener {
                 break;
             }
             default:
-                // ack, nack, info: ignore for now
                 break;
         }
     }
@@ -138,70 +317,122 @@ public class BLEConnectionManager implements BLEManager.Listener {
 
     // Convenience senders
     public void sendPumpOn() {
+        if (demoMode) {
+            demoAutoMode = false;
+            if (demoAlarms == 0) demoPumpOn = true;
+            emitDemoTick();
+            return;
+        }
         ble.sendJson(JsonParser.buildCmdJson("pump_on"));
     }
+
     public void sendPumpOff() {
+        if (demoMode) {
+            demoAutoMode = false;
+            demoPumpOn = false;
+            emitDemoTick();
+            return;
+        }
         ble.sendJson(JsonParser.buildCmdJson("pump_off"));
     }
+
     public void sendPumpAuto() {
+        if (demoMode) {
+            demoAutoMode = true;
+            emitDemoTick();
+            return;
+        }
         ble.sendJson(JsonParser.buildCmdJson("pump_auto"));
     }
+
     public void sendEmergencyOff() {
+        if (demoMode) {
+            demoAutoMode = false;
+            demoPumpOn = false;
+            demoAlarms = Constants.ALARM_EMERGENCY;
+            AlarmEvent e = new AlarmEvent(Constants.ALARM_EMERGENCY, 0, System.currentTimeMillis());
+            AlarmHistory.getInstance().add(e);
+            for (DataListener l : new ArrayList<>(listeners)) {
+                l.onAlarm(e);
+            }
+            emitDemoTick();
+            return;
+        }
         ble.sendJson(JsonParser.buildCmdJson("emergency_off"));
     }
+
     public void sendResetAlarms() {
+        if (demoMode) {
+            demoAlarms = 0;
+            emitDemoTick();
+            return;
+        }
         ble.sendJson(JsonParser.buildCmdJson("reset_alarms"));
     }
+
     public void sendRestart() {
+        if (demoMode) {
+            demoStartMs = System.currentTimeMillis();
+            demoTickCount = 0;
+            emitDemoTick();
+            return;
+        }
         ble.sendJson(JsonParser.buildCmdJson("restart"));
     }
+
     public void requestStatus() {
+        if (demoMode) {
+            for (DataListener l : new ArrayList<>(listeners)) {
+                l.onStatus(lastStatus);
+            }
+            return;
+        }
         ble.sendJson(JsonParser.buildReqJson("status"));
     }
+
     public void requestDiagnostics() {
+        if (demoMode) {
+            for (DataListener l : new ArrayList<>(listeners)) {
+                l.onDiagnostics(lastDiagnostics);
+            }
+            return;
+        }
         ble.sendJson(JsonParser.buildReqJson("diagnostics"));
     }
 
     // === Connection control ===
-    // These methods allow the user to manually connect/disconnect from the ESP32.
 
-    /**
-     * Start scanning for the ESP32 and connect to it.
-     * Returns false if Bluetooth is not available or not enabled.
-     */
     public boolean connect() {
+        if (demoMode) {
+            stopDemoMode();
+        }
         BLEManager.State s = ble.getState();
         if (s == BLEManager.State.READY || s == BLEManager.State.CONNECTED) {
-            return true;  // Already connected
+            return true;
         }
         if (s == BLEManager.State.SCANNING || s == BLEManager.State.CONNECTING) {
-            return true;  // Already in progress
+            return true;
         }
         if (!ble.isBluetoothEnabled()) {
-            return false;  // BT not enabled
+            return false;
         }
         ble.startScan();
         return true;
     }
 
-    /**
-     * Disconnect from the ESP32.
-     */
     public void disconnect() {
+        if (demoMode) {
+            stopDemoMode();
+            return;
+        }
         ble.disconnect();
     }
 
-    /**
-     * Check if currently connected to ESP32.
-     */
     public boolean isConnected() {
-        return ble.getState() == BLEManager.State.READY;
+        return demoMode || ble.getState() == BLEManager.State.READY;
     }
 
-    /**
-     * Get current BLE connection state.
-     */
     public BLEManager.State getConnectionState() {
-        return ble.getState();
+        return demoMode ? BLEManager.State.READY : ble.getState();
     }
 }

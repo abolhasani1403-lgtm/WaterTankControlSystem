@@ -397,6 +397,17 @@
                         android:layout_marginStart="@dimen/spacing_xs" />
                 </LinearLayout>
 
+                <!-- Demo Mode toggle button -->
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnDemoMode"
+                    style="@style/Widget.WaterTank.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_s"
+                    android:text="اجرای حالت دمو (شبیه‌ساز سنسورها)"
+                    android:textColor="@color/brand_accent"
+                    app:strokeColor="@color/brand_accent" />
+
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

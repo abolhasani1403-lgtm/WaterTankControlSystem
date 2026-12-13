@@ -43,7 +43,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
     private View indicatorSystemState, indicatorBleState, indicatorNrfState, indicatorPumpState;
     private View layoutErrorState;
     private MaterialButton btnPumpOn, btnPumpOff, btnPumpAuto, btnEmergencyOff, btnResetAlarms;
-    private MaterialButton btnConnect, btnDisconnect;
+    private MaterialButton btnConnect, btnDisconnect, btnDemoMode;
 
     private BLEConnectionManager ble;
     private AppSettings settings;
@@ -90,6 +90,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
 
         btnConnect = v.findViewById(R.id.btnConnect);
         btnDisconnect = v.findViewById(R.id.btnDisconnect);
+        btnDemoMode = v.findViewById(R.id.btnDemoMode);
 
         indicatorPump = v.findViewById(R.id.indicatorPump);
         indicatorFlow = v.findViewById(R.id.indicatorFlow);
@@ -120,6 +121,14 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         btnDisconnect.setOnClickListener(btn -> {
             ble.disconnect();
         });
+        btnDemoMode.setOnClickListener(btn -> {
+            if (ble.isDemoMode()) {
+                ble.stopDemoMode();
+            } else {
+                ble.startDemoMode();
+            }
+            updateDemoButtonUi();
+        });
 
         // Apply initial empty state
         applyEmptyState();
@@ -135,14 +144,26 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         if (ble.getLastTelemetry() != null) {
             onTelemetry(ble.getLastTelemetry());
         }
-        BLEManager.State s = ble.getBle().getState();
+        BLEManager.State s = ble.getConnectionState();
         onConnectionStateChanged(s);
+        updateDemoButtonUi();
     }
 
     @Override
     public void onPause() {
         super.onPause();
         if (ble != null) ble.removeListener(this);
+    }
+
+    private void updateDemoButtonUi() {
+        if (btnDemoMode == null || ble == null || !isAdded()) return;
+        if (ble.isDemoMode()) {
+            btnDemoMode.setText("توقف حالت دمو");
+            btnDemoMode.setTextColor(color(R.color.status_warning));
+        } else {
+            btnDemoMode.setText("اجرای حالت دمو (شبیه‌ساز سنسورها)");
+            btnDemoMode.setTextColor(color(R.color.brand_accent));
+        }
     }
 
     private void applyEmptyState() {
@@ -379,7 +400,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
 
             switch (state) {
                 case READY:
-                    stateText = "متصل";
+                    stateText = (ble != null && ble.isDemoMode()) ? "حالت دمو فعال" : "متصل";
                     stateColor = color(R.color.status_ok);
                     connected = true;
                     canConnect = false;
@@ -431,6 +452,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
             // Update button states
             btnConnect.setEnabled(canConnect);
             btnDisconnect.setEnabled(connected);
+            updateDemoButtonUi();
 
             // Update system state display
             if (!connected) {
