@@ -161,7 +161,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
         t.uptimeMs = uptime;
         t.levelMm = levelMm;
         t.levelPct = pctInt;
-        t.usMm = Math.max(settings.fullDistanceMm, tankH - levelMm + settings.sensorOffsetMm);
+        t.usMm = Math.max(settings.fullDistMm, tankH - levelMm + settings.sensorOffsetMm);
         t.usValid = true;
         t.floatLow = (pctInt <= lowThresh);
         t.floatHigh = (pctInt >= highThresh);

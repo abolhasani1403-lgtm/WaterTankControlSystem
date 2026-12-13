@@ -3,6 +3,8 @@ plugins {
     id 'com.android.application'
 }
 
+def buildNumber = (System.getenv("GITHUB_RUN_NUMBER") ?: "2").toInteger()
+
 android {
     namespace 'com.watertank.control'
     compileSdk 34
@@ -11,19 +13,30 @@ android {
         applicationId "com.watertank.control"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0.0"
+        versionCode buildNumber
+        versionName "1.0.${buildNumber}"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    signingConfigs {
+        fixedKey {
+            storeFile file('watertank-debug.keystore')
+            storePassword 'watertank123'
+            keyAlias 'watertank'
+            keyPassword 'watertank123'
+        }
     }
 
     buildTypes {
         release {
             minifyEnabled false
+            signingConfig signingConfigs.fixedKey
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         debug {
             debuggable true
+            signingConfig signingConfigs.fixedKey
         }
     }
     compileOptions {
