@@ -20,7 +20,9 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal">
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:layout_marginBottom="@dimen/spacing_s">
 
                 <TextView
                     style="@style/TextAppearance.WaterTank.SectionHeader"
@@ -34,6 +36,10 @@
                     style="@style/Widget.WaterTank.Button.Outlined"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:minHeight="40dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:paddingHorizontal="14dp"
                     android:text="@string/action_reset_alarms"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -41,10 +47,9 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="@string/about_developer"
+                android:text="هشدارهای سخت‌افزاری، قطعی آب ورودی و مراحل تخلیه ۱۰ واحد اینجا ثبت می‌شوند."
                 android:textColor="@color/text_secondary"
-                android:textSize="12sp"
-                android:layout_marginTop="@dimen/spacing_xs" />
+                android:textSize="12sp" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 

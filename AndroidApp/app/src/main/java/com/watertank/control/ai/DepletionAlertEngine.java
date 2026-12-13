@@ -4,6 +4,7 @@ import android.content.Context;
 
 import com.watertank.control.model.AppSettings;
 import com.watertank.control.model.Telemetry;
+import com.watertank.control.util.AlarmHistory;
 
 import java.util.Locale;
 
@@ -95,6 +96,7 @@ public class DepletionAlertEngine {
                     + "لطفاً در مصرف آب صرفه‌جویی فرمایید.",
                     cutStartPct, cutStartLiters, eta);
             notifier.sendAlert("اعلان قطعی آب ورودی", msg, null);
+            AlarmHistory.getInstance().addCustomAlert("اعلان قطعی آب ورودی", msg, false);
             return;
         }
 
@@ -106,6 +108,7 @@ public class DepletionAlertEngine {
                         + "برای جلوگیری از آسیب به پمپ‌های طبقات، مصرف آب را متوقف کنید.",
                         liters);
                 notifier.sendAlert("اتمام موجودی آب مخزن (زیر ۱۰٪)", msg, null);
+                AlarmHistory.getInstance().addCustomAlert("اتمام موجودی آب مخزن (زیر ۱۰٪)", msg, true);
             } else if (pct <= threshold2Pct && highestStageSent < 2) {
                 highestStageSent = 2;
                 String eta = formatEtaToEmpty(pct, lastDrainRatePctPerHour);
@@ -115,6 +118,7 @@ public class DepletionAlertEngine {
                         + "با مصرف فعلی تا %s دیگر مخزن به ۱۰%% می‌رسد. مصارف غیرضروری را متوقف کنید.",
                         pct, liters, threshold2Pct, eta);
                 notifier.sendAlert("هشدار جدی مصرف آب (دو-سوم مصرف شد)", msg, null);
+                AlarmHistory.getInstance().addCustomAlert("هشدار جدی مصرف آب (دو-سوم مصرف شد)", msg, true);
             } else if (pct <= threshold1Pct && highestStageSent < 1) {
                 highestStageSent = 1;
                 String eta = formatEtaToEmpty(pct, lastDrainRatePctPerHour);
@@ -124,6 +128,7 @@ public class DepletionAlertEngine {
                         + "با مصرف فعلی تا %s دیگر ذخیره به ۱۰%% می‌رسد. لطفاً مراعات مصرف را بفرمایید.",
                         pct, liters, eta);
                 notifier.sendAlert("یادآوری صرفه‌جویی آب (یک-سوم مصرف شد)", msg, null);
+                AlarmHistory.getInstance().addCustomAlert("یادآوری صرفه‌جویی آب (یک-سوم مصرف شد)", msg, false);
             }
         } else if (!isCutNow && cutActive) {
             // Water returned
@@ -133,6 +138,7 @@ public class DepletionAlertEngine {
                     "آب ورودی شبکه مجدداً وصل شد.\nسطح فعلی مخزن: %.0f%% (%.0f لیتر) — پمپ در حال جبران ذخیره است.",
                     pct, liters);
             notifier.sendAlert("وصل مجدد آب ورودی", msg, null);
+            AlarmHistory.getInstance().addCustomAlert("وصل مجدد آب ورودی", msg, false);
         }
     }
 

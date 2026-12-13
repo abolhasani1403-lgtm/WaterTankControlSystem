@@ -31,6 +31,12 @@ public class AlarmHistory {
         return INSTANCE;
     }
 
+    public AlarmEvent addCustomAlert(String title, String description, boolean critical) {
+        AlarmEvent e = new AlarmEvent(title, description, System.currentTimeMillis(), critical);
+        add(e);
+        return e;
+    }
+
     public void add(AlarmEvent e) {
         if (e == null) return;
         alarms.add(0, e);  // newest first

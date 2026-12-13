@@ -12,32 +12,31 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.watertank.control.R;
 import com.watertank.control.model.AlarmEvent;
-import com.watertank.control.util.AlarmHistory;
 import com.watertank.control.util.AlarmMapper;
+import com.watertank.control.util.PersianCalendarHelper;
 
-import java.text.SimpleDateFormat;
-import java.util.Date;
-import java.util.Locale;
+import java.util.Calendar;
+import java.util.Objects;
 
 /**
- * RecyclerView adapter for alarm events.
+ * RecyclerView adapter for hardware alarms & 3-stage water-outage alerts.
  * Author: Ehsan Abolhasani (احسان ابوالحسنی)
  */
 public class AlarmAdapter extends ListAdapter<AlarmEvent, AlarmAdapter.VH> {
-
-    private static final SimpleDateFormat SDF =
-        new SimpleDateFormat("yyyy/MM/dd HH:mm:ss", Locale.getDefault());
 
     protected AlarmAdapter() {
         super(new DiffUtil.ItemCallback<AlarmEvent>() {
             @Override
             public boolean areItemsTheSame(@NonNull AlarmEvent o, @NonNull AlarmEvent n) {
-                return o.timestampMs == n.timestampMs && o.flags == n.flags;
+                return o.timestampMs == n.timestampMs && o.flags == n.flags
+                        && Objects.equals(o.name, n.name);
             }
             @Override
             public boolean areContentsTheSame(@NonNull AlarmEvent o, @NonNull AlarmEvent n) {
                 return o.flags == n.flags && o.code == n.code
-                    && o.timestampMs == n.timestampMs;
+                        && o.timestampMs == n.timestampMs
+                        && Objects.equals(o.name, n.name)
+                        && Objects.equals(o.description, n.description);
             }
         });
     }
@@ -53,16 +52,30 @@ public class AlarmAdapter extends ListAdapter<AlarmEvent, AlarmAdapter.VH> {
     @Override
     public void onBindViewHolder(@NonNull VH h, int position) {
         AlarmEvent e = getItem(position);
-        h.name.setText(AlarmMapper.getName(e.flags));
-        h.time.setText(SDF.format(new Date(e.timestampMs)));
-        h.code.setText("0x" + Integer.toHexString(e.flags));
-
-        int color;
-        if (e.isCritical()) {
-            color = h.itemView.getContext().getColor(R.color.status_error);
+        if (e.isCustomAlert) {
+            String fullText = e.name != null ? e.name : "اعلان سیستم";
+            if (e.description != null && !e.description.isEmpty()) {
+                fullText = fullText + "\n" + e.description;
+            }
+            h.name.setText(fullText);
+            h.code.setText(e.customCritical ? "هشدار بحرانی" : "اطلاع‌رسانی");
         } else {
-            color = h.itemView.getContext().getColor(R.color.status_warning);
+            h.name.setText(AlarmMapper.getName(e.flags));
+            h.code.setText("0x" + Integer.toHexString(e.flags));
         }
+
+        Calendar cal = Calendar.getInstance(PersianCalendarHelper.TEHRAN_TZ);
+        cal.setTimeInMillis(e.timestampMs);
+        int[] j = PersianCalendarHelper.gregorianToJalali(
+                cal.get(Calendar.YEAR), cal.get(Calendar.MONTH) + 1, cal.get(Calendar.DAY_OF_MONTH));
+        String shamsiTime = String.format("%04d/%02d/%02d %02d:%02d:%02d",
+                j[0], j[1], j[2],
+                cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE), cal.get(Calendar.SECOND));
+        h.time.setText(shamsiTime);
+
+        int color = e.isCritical()
+                ? h.itemView.getContext().getColor(R.color.status_error)
+                : h.itemView.getContext().getColor(R.color.status_warning);
         h.indicator.setBackgroundColor(color);
     }
 
