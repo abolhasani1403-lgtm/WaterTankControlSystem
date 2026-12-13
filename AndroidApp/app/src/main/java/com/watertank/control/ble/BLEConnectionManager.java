@@ -190,12 +190,15 @@ public class BLEConnectionManager implements BLEManager.Listener {
         boolean reedHighClosed = usesReed && (rawUsMm <= reedHighDist);
         boolean reedLowClosed  = usesReed && (rawUsMm <= reedLowDist);
 
-        if (demoAutoMode && settings.autoControlEnabled && demoAlarms == 0) {
-            if (settings.sensorMode == Constants.SENSOR_MODE_FLOAT) {
-                // Reed-only mode: ON when lower reed opens, OFF when upper reed closes
+        // Self-healing sensor health check & Hybrid control
+        boolean reedFault = usesReed && (!reedLowClosed && reedHighClosed);
+        if (demoAutoMode && settings.autoControlEnabled && (demoAlarms & Constants.ALARM_EMERGENCY) == 0) {
+            if (settings.sensorMode == Constants.SENSOR_MODE_FLOAT || (usesReed && !usValid && !reedFault)) {
+                // Reed-only mode (or self-healing fallback when ultrasonic is invalid)
                 if (reedHighClosed) demoPumpOn = false;
                 else if (!reedLowClosed) demoPumpOn = true;
-            } else if (settings.sensorMode == Constants.SENSOR_MODE_ULTRASONIC) {
+            } else if (settings.sensorMode == Constants.SENSOR_MODE_ULTRASONIC || (usesUs && usValid && reedFault)) {
+                // Ultrasonic-only mode (or self-healing fallback when reed switches fault)
                 if (demoLevelPct >= highThresh) demoPumpOn = false;
                 else if (demoLevelPct <= lowThresh) demoPumpOn = true;
             } else {
@@ -208,6 +211,11 @@ public class BLEConnectionManager implements BLEManager.Listener {
         }
 
         demoTickCount++;
+        // Periodically feed EMA 7x24 learning matrix in Demo Mode
+        if (aiOn && (demoTickCount % 15 == 0)) {
+            float estHourlyCons = drainRate * 8.0f;
+            smartMgr.recordConsumptionSample(smartMgr.getTodayPersianDow(), activeHour, estHourlyCons);
+        }
         long uptime = System.currentTimeMillis() - demoStartMs;
         int pctInt = Math.round(demoLevelPct);
 

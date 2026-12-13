@@ -47,8 +47,17 @@
                     android:id="@+id/tvSmartThresholds"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="حد پایین پویا: 35%  |  هدف پر شدن: 85%  |  مصرف: 8%/ساعت"
+                    android:text="حد پایین پویا: 35%  |  هدف پر شدن: 85%  |  مصرف EMA: 8%/ساعت"
                     android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:layout_marginBottom="@dimen/spacing_xs" />
+
+                <TextView
+                    android:id="@+id/tvProbeAndFallbackStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="پایش ورودی آب: عادی | حالت کنترل: الگوریتم محلی EMA"
+                    android:textColor="@color/text_secondary"
                     android:textSize="12sp"
                     android:layout_marginBottom="@dimen/spacing_xs" />
 
@@ -58,6 +67,68 @@
                     android:layout_height="wrap_content"
                     android:checked="true"
                     android:text="مدیریت هوشمند خودکار آستانه‌های پمپ فعال باشد" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Operator Calendar & Special High-Consumption Days -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.WaterTank.CardView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/spacing_m">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/TextAppearance.WaterTank.SectionHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="تقویم و علامت‌گذاری روزهای خاص (مصرف بالا)"
+                    android:layout_marginBottom="@dimen/spacing_xs" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="سیستم به‌طور خودکار پنج‌شنبه و جمعه را شناسایی می‌کند؛ روزهای خاص دیگر را روی تقویم علامت بزنید:"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <CalendarView
+                    android:id="@+id/calendarSpecialDays"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <TextView
+                    android:id="@+id/tvSelectedDateInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_status_tile"
+                    android:padding="8dp"
+                    android:text="تاریخ انتخاب‌شده: -"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnToggleSpecialDay"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="علامت‌گذاری به‌عنوان روز خاص (مصرف بالا)"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <TextView
+                    android:id="@+id/tvSpecialDatesList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="روزهای خاص ثبت‌شده: موردی ثبت نشده"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -130,7 +201,7 @@
                     android:id="@+id/cbIsHoliday"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="امروز جمعه یا تعطیل رسمی است (افزایش ضریب مصرف)"
+                    android:text="اعمال ضریب تعطیل/مصرف بالا برای امروز به‌صورت دستی"
                     android:layout_marginBottom="@dimen/spacing_s" />
 
                 <com.google.android.material.textfield.TextInputLayout

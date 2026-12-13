@@ -17,14 +17,19 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * 24-hour Mass-Balance + Water/Power Outage + GapGPT AI Schedule Manager.
- * Learns hourly consumption & water cut-off patterns, accounts for overlapping
- * power outages, and optionally optimizes the 24h thresholds via GapGPT API.
+ * 24-hour Mass-Balance + 7x24 EMA Consumption Learning + Operator Calendar
+ * + Adaptive Water-Return Probing + Auto-Fallback + GapGPT AI Schedule Manager.
  *
  * Author: Ehsan Abolhasani (احسان ابوالحسنی)
  */
@@ -40,13 +45,18 @@ public class SmartScheduleManager {
     private static final String KEY_POWER_CUT_TEXT = "power_cut_text";
     private static final String KEY_HOURLY_MIN = "hourly_min_json";
     private static final String KEY_HOURLY_TARGET = "hourly_target_json";
-    private static final String KEY_CONSUMPTION = "hourly_consumption_json";
+    private static final String KEY_EMA_MATRIX = "ema_7x24_json";
+    private static final String KEY_SPECIAL_DATES = "special_dates_json";
     private static final String KEY_AI_SUMMARY = "ai_summary";
     private static final String KEY_DEMO_SIM_HOUR = "demo_sim_hour";
     private static final String KEY_DEMO_USE_SIM_HOUR = "demo_use_sim_hour";
 
     public static final String DEFAULT_GAPGPT_URL = "https://api.gapgpt.app/v1/chat/completions";
     public static final String DEFAULT_MODEL = "gpt-4o-mini";
+
+    private static final String[] PERSIAN_DAYS = {
+        "شنبه", "یکشنبه", "دوشنبه", "سه‌شنبه", "چهارشنبه", "پنج‌شنبه", "جمعه"
+    };
 
     public interface AiCallback {
         void onSuccess(String summaryFa);
@@ -66,13 +76,19 @@ public class SmartScheduleManager {
     private boolean isHoliday = false;
     private String waterCutText = "16-21";
     private String powerCutText = "14-16";
-    private String aiSummary = "برنامه بر اساس الگوریتم محلی (تعادل جرم + پیش‌پُرکردن قبل از قطعی آب و برق) تنظیم شده است.";
+    private String aiSummary = "برنامه بر اساس الگوریتم محلی (ماتریس ۷×۲۴ EMA + پیش‌پُرکردن قبل از قطعی آب و برق) تنظیم شده است.";
 
     private final int[] hourlyMinPct = new int[24];
     private final int[] hourlyTargetPct = new int[24];
-    private final float[] hourlyConsumptionPct = new float[24];
+    // 7x24 EMA matrix: [0=شنبه .. 6=جمعه][0..23]
+    private final float[][] emaConsumptionPct = new float[7][24];
     private final boolean[] waterCutHours = new boolean[24];
     private final boolean[] powerCutHours = new boolean[24];
+    private final Set<String> specialDates = new LinkedHashSet<>();
+
+    private boolean spikeBoostActive = false;
+    private String lastSpikeInfo = "";
+    private boolean lastApiFailed = false;
 
     private int demoSimHour = 13;
     private boolean demoUseSimHour = true;
@@ -111,16 +127,35 @@ public class SmartScheduleManager {
             8f, 7f, 6f, 7f, 9f, 10f, 8f, 7f,
             8f, 9f, 10f, 11f, 10f, 8f, 5f, 3f
         };
-        System.arraycopy(defaultCons, 0, hourlyConsumptionPct, 0, 24);
+        for (int d = 0; d < 7; d++) {
+            float dayMult = (d == 6) ? 1.30f : (d == 5 ? 1.15f : 1.0f);
+            for (int h = 0; h < 24; h++) {
+                emaConsumptionPct[d][h] = defaultCons[h] * dayMult;
+            }
+        }
 
         try {
-            String consJson = prefs.getString(KEY_CONSUMPTION, null);
-            if (consJson != null) {
-                JSONArray arr = new JSONArray(consJson);
-                for (int i = 0; i < 24 && i < arr.length(); i++) {
-                    hourlyConsumptionPct[i] = (float) arr.getDouble(i);
+            String emaJson = prefs.getString(KEY_EMA_MATRIX, null);
+            if (emaJson != null) {
+                JSONArray daysArr = new JSONArray(emaJson);
+                for (int d = 0; d < 7 && d < daysArr.length(); d++) {
+                    JSONArray hrsArr = daysArr.getJSONArray(d);
+                    for (int h = 0; h < 24 && h < hrsArr.length(); h++) {
+                        emaConsumptionPct[d][h] = (float) hrsArr.getDouble(h);
+                    }
                 }
             }
+
+            String specialJson = prefs.getString(KEY_SPECIAL_DATES, null);
+            specialDates.clear();
+            if (specialJson != null) {
+                JSONArray sArr = new JSONArray(specialJson);
+                for (int i = 0; i < sArr.length(); i++) {
+                    String dt = sArr.optString(i, "").trim();
+                    if (!dt.isEmpty()) specialDates.add(dt);
+                }
+            }
+
             String minJson = prefs.getString(KEY_HOURLY_MIN, null);
             String tgtJson = prefs.getString(KEY_HOURLY_TARGET, null);
             if (minJson != null && tgtJson != null) {
@@ -153,21 +188,32 @@ public class SmartScheduleManager {
         try {
             JSONArray aMin = new JSONArray();
             JSONArray aTgt = new JSONArray();
-            JSONArray aCons = new JSONArray();
             for (int i = 0; i < 24; i++) {
                 aMin.put(hourlyMinPct[i]);
                 aTgt.put(hourlyTargetPct[i]);
-                aCons.put((double) hourlyConsumptionPct[i]);
+            }
+            JSONArray emaArr = new JSONArray();
+            for (int d = 0; d < 7; d++) {
+                JSONArray hrsArr = new JSONArray();
+                for (int h = 0; h < 24; h++) {
+                    hrsArr.put((double) emaConsumptionPct[d][h]);
+                }
+                emaArr.put(hrsArr);
+            }
+            JSONArray specArr = new JSONArray();
+            for (String dt : specialDates) {
+                specArr.put(dt);
             }
             e.putString(KEY_HOURLY_MIN, aMin.toString());
             e.putString(KEY_HOURLY_TARGET, aTgt.toString());
-            e.putString(KEY_CONSUMPTION, aCons.toString());
+            e.putString(KEY_EMA_MATRIX, emaArr.toString());
+            e.putString(KEY_SPECIAL_DATES, specArr.toString());
         } catch (Exception ignored) {}
         e.apply();
     }
 
     /**
-     * Parses ranges like "16-21" or "14-16, 22-23" or text containing numbers.
+     * Parses ranges like "16-21" or "14-16, 22-23".
      */
     public static void parseHourRanges(String text, boolean[] outHours) {
         for (int i = 0; i < 24; i++) outHours[i] = false;
@@ -195,10 +241,106 @@ public class SmartScheduleManager {
         }
     }
 
+    // ---- Persian Day of Week & Calendar Helpers ----
+
+    /** Returns 0=شنبه .. 6=جمعه */
+    public static int getPersianDow(Calendar cal) {
+        return cal.get(Calendar.DAY_OF_WEEK) % 7;
+    }
+
+    public int getTodayPersianDow() {
+        return getPersianDow(Calendar.getInstance());
+    }
+
+    public static String getPersianDayName(int dow) {
+        if (dow < 0 || dow >= PERSIAN_DAYS.length) return PERSIAN_DAYS[0];
+        return PERSIAN_DAYS[dow];
+    }
+
+    public static String formatDateKey(int year, int monthZeroBased, int dayOfMonth) {
+        return String.format(Locale.US, "%04d-%02d-%02d", year, monthZeroBased + 1, dayOfMonth);
+    }
+
+    public static String getTodayDateKey() {
+        Calendar c = Calendar.getInstance();
+        return formatDateKey(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
+    }
+
+    public boolean isSpecialDate(String dateKey) {
+        return dateKey != null && specialDates.contains(dateKey);
+    }
+
+    /** Toggles a date as special high-consumption day. Returns true if now marked. */
+    public boolean toggleSpecialDate(String dateKey) {
+        if (dateKey == null || dateKey.trim().isEmpty()) return false;
+        boolean marked;
+        if (specialDates.contains(dateKey)) {
+            specialDates.remove(dateKey);
+            marked = false;
+        } else {
+            specialDates.add(dateKey);
+            marked = true;
+        }
+        recomputeLocalSchedule();
+        return marked;
+    }
+
+    public List<String> getSpecialDatesList() {
+        List<String> list = new ArrayList<>(specialDates);
+        Collections.sort(list);
+        return list;
+    }
+
+    public boolean isTodayHolidayOrSpecial() {
+        int dow = getTodayPersianDow();
+        return isHoliday || dow == 5 || dow == 6 || isSpecialDate(getTodayDateKey());
+    }
+
+    public float getEffectiveDayMultiplier() {
+        int dow = getTodayPersianDow();
+        float mult = 1.0f;
+        if (isHoliday || isSpecialDate(getTodayDateKey())) {
+            mult = 1.35f;
+        } else if (dow == 6) {
+            mult = 1.30f; // جمعه
+        } else if (dow == 5) {
+            mult = 1.15f; // پنج‌شنبه
+        }
+        if (spikeBoostActive) {
+            mult = Math.min(1.65f, mult * 1.20f);
+        }
+        return mult;
+    }
+
     /**
-     * Local Mass-Balance + Outage Overlap Engine.
+     * Updates the 7x24 EMA matrix with a new measured consumption sample (%/hour)
+     * and triggers instant spike detection if consumption exceeds 1.4x baseline.
+     */
+    public void recordConsumptionSample(int dow, int hour, float measuredPctPerHour) {
+        if (dow < 0 || dow >= 7 || hour < 0 || hour >= 24) return;
+        float clamped = Math.max(0.5f, Math.min(35f, measuredPctPerHour));
+        float oldVal = emaConsumptionPct[dow][hour];
+
+        if (clamped > oldVal * 1.4f && clamped >= 3.0f) {
+            spikeBoostActive = true;
+            lastSpikeInfo = String.format(Locale.US,
+                    "جهش مصرف در ساعت %02d:00 (%.1f%%/h در برابر میانگین %.1f%%/h)",
+                    hour, clamped, oldVal);
+        } else if (clamped <= oldVal * 1.1f) {
+            spikeBoostActive = false;
+        }
+
+        emaConsumptionPct[dow][hour] = Math.max(0.5f, Math.min(35f, 0.7f * oldVal + 0.3f * clamped));
+        save();
+    }
+
+    public boolean isSpikeBoostActive() { return spikeBoostActive; }
+    public String getLastSpikeInfo() { return lastSpikeInfo; }
+
+    /**
+     * Local Mass-Balance + 7x24 EMA + Outage Overlap Engine.
      * Ensures tank is pre-filled BEFORE any power cut or water cut, and raises
-     * safety floor when consumption is high (e.g. Fridays/holidays).
+     * safety floor when consumption is high (Thu/Fri/special calendar days/spikes).
      */
     public void recomputeLocalSchedule() {
         parseHourRanges(waterCutText, waterCutHours);
@@ -207,10 +349,12 @@ public class SmartScheduleManager {
         AppSettings settings = new SettingsStorage(appContext).load();
         int baseLow = Math.max(20, Math.min(70, settings.lowLevelPct));
         int baseHigh = Math.max(baseLow + 10, Math.min(98, settings.highLevelPct));
-        float holidayMult = isHoliday ? 1.35f : 1.0f;
+
+        int dow = getTodayPersianDow();
+        float dayMult = getEffectiveDayMultiplier();
 
         for (int h = 0; h < 24; h++) {
-            float consHere = hourlyConsumptionPct[h] * holidayMult;
+            float consHere = emaConsumptionPct[dow][h] * dayMult;
 
             // Look ahead up to 6 hours for upcoming water or power outage
             boolean outageSoon = false;
@@ -220,25 +364,59 @@ public class SmartScheduleManager {
                 if (waterCutHours[fh] || powerCutHours[fh]) {
                     if (offset <= 2) outageSoon = true;
                     if (waterCutHours[fh] && !powerCutHours[fh]) {
-                        // During water cut (with power on), building consumes water
-                        neededBufferPct += hourlyConsumptionPct[fh] * holidayMult;
+                        neededBufferPct += emaConsumptionPct[dow][fh] * dayMult;
                     }
                 }
             }
 
             if (outageSoon || neededBufferPct >= 20f) {
-                // Pre-fill / Pre-charge window: keep tank near maximum capacity
                 int safeFloor = Math.min(85, Math.max(baseLow + 25, Math.round(35f + neededBufferPct)));
                 hourlyMinPct[h] = Math.max(baseLow, safeFloor);
                 hourlyTargetPct[h] = Math.max(baseHigh, 95);
             } else {
-                // Normal supply window: adjust floor by current consumption rate
                 int consBoost = Math.round(consHere * 1.5f);
                 hourlyMinPct[h] = Math.min(baseHigh - 10, baseLow + consBoost);
                 hourlyTargetPct[h] = baseHigh;
             }
         }
         save();
+    }
+
+    /**
+     * Adaptive water-return probing interval:
+     * - 0 min if water is normally on
+     * - 5 min when within 1-2 hours of expected water return
+     * - 30 min during deep cut-off windows
+     */
+    public int getProbeIntervalMinutes(int hour) {
+        int h = Math.max(0, Math.min(23, hour));
+        if (!isWaterCutAt(h)) return 0;
+        int next1 = (h + 1) % 24;
+        int next2 = (h + 2) % 24;
+        if (!isWaterCutAt(next1) || !isWaterCutAt(next2)) {
+            return 5;
+        }
+        return 30;
+    }
+
+    public String getProbeStatusText(int hour) {
+        int mins = getProbeIntervalMinutes(hour);
+        if (mins == 0) return "پایش ورودی آب: عادی (آب وصل)";
+        if (mins == 5) return "تست فلومتر ورودی: هر ۵ دقیقه (نزدیک زمان وصل شدن آب)";
+        return "تست فلومتر ورودی: هر ۳۰ دقیقه (بازه قطعی آب)";
+    }
+
+    public String getControlModeStatus(boolean bleConnected) {
+        if (!aiEnabled) {
+            return "حالت کنترل: عادی سخت‌افزاری (هوشمند غیرفعال)";
+        }
+        if (!bleConnected) {
+            return "حالت کنترل: آفلاین / قطع ارتباط — بازگشت خودکار به آستانه ایمن محلی";
+        }
+        if (apiKey == null || apiKey.trim().isEmpty() || lastApiFailed) {
+            return "حالت کنترل: الگوریتم محلی EMA (۷×۲۴) فعال (بدون نیاز به اینترنت)";
+        }
+        return "حالت کنترل: هوشمند آنلاین (GapGPT + یادگیری EMA ۷×۲۴)";
     }
 
     public int getActiveHour() {
@@ -255,8 +433,11 @@ public class SmartScheduleManager {
     }
 
     public float getConsumptionPctForHour(int hour) {
-        float mult = isHoliday ? 1.35f : 1.0f;
-        return hourlyConsumptionPct[Math.max(0, Math.min(23, hour))] * mult;
+        int dow = getTodayPersianDow();
+        int h = Math.max(0, Math.min(23, hour));
+        float mult = (isHoliday || isSpecialDate(getTodayDateKey())) ? 1.35f : 1.0f;
+        if (spikeBoostActive) mult = Math.min(1.55f, mult * 1.20f);
+        return emaConsumptionPct[dow][h] * mult;
     }
 
     public boolean isWaterCutAt(int hour) {
@@ -269,7 +450,10 @@ public class SmartScheduleManager {
 
     public String getPhaseNameForHour(int hour) {
         if (isPowerCutAt(hour)) return "قطعی برق (پمپ و مصرف متوقف)";
-        if (isWaterCutAt(hour)) return "بازه قطعی آب (تست دوره‌ای فلومتر)";
+        if (isWaterCutAt(hour)) {
+            int mins = getProbeIntervalMinutes(hour);
+            return "قطعی آب (تست فلومتر هر " + mins + " دقیقه)";
+        }
         int next1 = (hour + 1) % 24;
         int next2 = (hour + 2) % 24;
         if (isWaterCutAt(next1) || isWaterCutAt(next2) || isPowerCutAt(next1) || isPowerCutAt(next2)) {
@@ -280,12 +464,14 @@ public class SmartScheduleManager {
 
     /**
      * Calls GapGPT (OpenAI-compatible /v1/chat/completions) to optimize the 24h
-     * schedule based on consumption, water cut-offs, power outages, and holiday flag.
+     * schedule based on 7x24 EMA consumption, calendar special-day status,
+     * water cut-offs, and power outages.
      */
     public void analyzeWithGapGptAsync(AiCallback callback) {
         if (apiKey == null || apiKey.trim().isEmpty()) {
+            lastApiFailed = true;
             recomputeLocalSchedule();
-            mainHandler.post(() -> callback.onError("کلید API گپ‌جی‌پی‌تی وارد نشده است؛ برنامه با الگوریتم محلی به‌روز شد."));
+            mainHandler.post(() -> callback.onError("کلید API گپ‌جی‌پی‌تی وارد نشده است؛ برنامه با الگوریتم محلی EMA (۷×۲۴) به‌روز شد."));
             return;
         }
 
@@ -294,20 +480,25 @@ public class SmartScheduleManager {
             try {
                 AppSettings settings = new SettingsStorage(appContext).load();
                 double totalLiters = settings.computeTotalLiters();
+                int dow = getTodayPersianDow();
+                String todayKey = getTodayDateKey();
 
                 JSONObject systemData = new JSONObject();
                 systemData.put("tank_capacity_liters", Math.round(totalLiters));
-                systemData.put("is_holiday_or_friday", isHoliday);
+                systemData.put("day_of_week_fa", getPersianDayName(dow));
+                systemData.put("today_date", todayKey);
+                systemData.put("is_holiday_or_special_day", isTodayHolidayOrSpecial());
+                systemData.put("spike_detected", spikeBoostActive);
                 systemData.put("water_cutoff_schedule", waterCutText);
                 systemData.put("power_outage_input", powerCutText);
                 JSONArray consArr = new JSONArray();
                 for (int i = 0; i < 24; i++) consArr.put(Math.round(getConsumptionPctForHour(i)));
-                systemData.put("hourly_consumption_pct", consArr);
+                systemData.put("ema_hourly_consumption_pct", consArr);
 
-                String prompt = "You are an industrial water tank control AI. Analyze this 24h telemetry & outage profile: "
+                String prompt = "You are an industrial water tank control AI. Analyze this 24h EMA telemetry & outage profile: "
                         + systemData.toString()
                         + "\nRules: During power outage, pump cannot run. Before power or water outage, pre-fill tank to 90-95% so it never empties. "
-                        + "On holidays/high consumption, raise minimum safety floor. Return ONLY valid JSON with keys: "
+                        + "On holidays, Thursdays/Fridays, special calendar days, or consumption spikes, raise minimum safety floor. Return ONLY valid JSON with keys: "
                         + "\"hourly_min_pct\" (24 ints 20..85), \"hourly_target_pct\" (24 ints 80..98), \"summary_fa\" (2 concise Persian sentences explaining the plan).";
 
                 JSONObject reqBody = new JSONObject();
@@ -353,7 +544,6 @@ public class SmartScheduleManager {
                         .getJSONObject("message")
                         .getString("content");
 
-                // Extract JSON block if wrapped in markdown fences
                 int sIdx = content.indexOf('{');
                 int eIdx = content.lastIndexOf('}');
                 if (sIdx >= 0 && eIdx > sIdx) {
@@ -368,13 +558,15 @@ public class SmartScheduleManager {
                     hourlyTargetPct[i] = Math.max(hourlyMinPct[i] + 5, Math.min(98, aTgt.getInt(i)));
                 }
                 aiSummary = plan.optString("summary_fa", "برنامه ۲۴ ساعته توسط هوش مصنوعی گپ‌جی‌پی‌تی بهینه‌سازی شد.");
+                lastApiFailed = false;
                 save();
 
                 String finalSummary = aiSummary;
                 mainHandler.post(() -> callback.onSuccess(finalSummary));
             } catch (Exception ex) {
+                lastApiFailed = true;
                 recomputeLocalSchedule();
-                String msg = "خطا در ارتباط با API (" + ex.getMessage() + ")؛ الگوریتم محلی فعال ماند.";
+                String msg = "خطا در ارتباط با API (" + ex.getMessage() + ")؛ الگوریتم محلی EMA (۷×۲۴) فعال ماند.";
                 mainHandler.post(() -> callback.onError(msg));
             } finally {
                 if (conn != null) conn.disconnect();

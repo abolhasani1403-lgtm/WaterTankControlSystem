@@ -4,6 +4,7 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CalendarView;
 import android.widget.CheckBox;
 import android.widget.SeekBar;
 import android.widget.TextView;
@@ -18,20 +19,29 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.watertank.control.R;
 import com.watertank.control.ai.SmartScheduleManager;
 import com.watertank.control.ble.BLEConnectionManager;
+import com.watertank.control.ble.BLEManager;
+
+import java.util.Calendar;
+import java.util.List;
+import java.util.Locale;
 
 /**
- * Smart AI & 24h Outage/Consumption Management Fragment (with GapGPT API support).
+ * Smart AI, 7x24 EMA Learning & Operator Calendar Management Fragment.
  * Author: Ehsan Abolhasani (احسان ابوالحسنی)
  */
 public class SmartAiFragment extends Fragment {
 
-    private TextView tvSmartPhase, tvSmartThresholds, tvSimHourLabel, tvAiSummary;
+    private TextView tvSmartPhase, tvSmartThresholds, tvProbeAndFallbackStatus;
+    private TextView tvSimHourLabel, tvAiSummary, tvSelectedDateInfo, tvSpecialDatesList;
     private CheckBox cbAiEnabled, cbUseSimHour, cbIsHoliday;
     private SeekBar seekSimHour;
+    private CalendarView calendarSpecialDays;
+    private MaterialButton btnToggleSpecialDay, btnRunAiAnalyze;
     private TextInputEditText etWaterCutHours, etPowerCutHours, etApiKey, etApiModel, etApiUrl;
-    private MaterialButton btnRunAiAnalyze;
 
     private SmartScheduleManager smartMgr;
+    private String selectedDateKey;
+    private int selectedDow;
 
     @Nullable
     @Override
@@ -42,13 +52,18 @@ public class SmartAiFragment extends Fragment {
 
         tvSmartPhase = v.findViewById(R.id.tvSmartPhase);
         tvSmartThresholds = v.findViewById(R.id.tvSmartThresholds);
+        tvProbeAndFallbackStatus = v.findViewById(R.id.tvProbeAndFallbackStatus);
         tvSimHourLabel = v.findViewById(R.id.tvSimHourLabel);
         tvAiSummary = v.findViewById(R.id.tvAiSummary);
+        tvSelectedDateInfo = v.findViewById(R.id.tvSelectedDateInfo);
+        tvSpecialDatesList = v.findViewById(R.id.tvSpecialDatesList);
 
         cbAiEnabled = v.findViewById(R.id.cbAiEnabled);
         cbUseSimHour = v.findViewById(R.id.cbUseSimHour);
         cbIsHoliday = v.findViewById(R.id.cbIsHoliday);
         seekSimHour = v.findViewById(R.id.seekSimHour);
+        calendarSpecialDays = v.findViewById(R.id.calendarSpecialDays);
+        btnToggleSpecialDay = v.findViewById(R.id.btnToggleSpecialDay);
 
         etWaterCutHours = v.findViewById(R.id.etWaterCutHours);
         etPowerCutHours = v.findViewById(R.id.etPowerCutHours);
@@ -57,7 +72,30 @@ public class SmartAiFragment extends Fragment {
         etApiUrl = v.findViewById(R.id.etApiUrl);
         btnRunAiAnalyze = v.findViewById(R.id.btnRunAiAnalyze);
 
+        Calendar today = Calendar.getInstance();
+        selectedDateKey = SmartScheduleManager.getTodayDateKey();
+        selectedDow = SmartScheduleManager.getPersianDow(today);
+
         populateUi();
+
+        calendarSpecialDays.setOnDateChangeListener((view, year, month, dayOfMonth) -> {
+            Calendar cal = Calendar.getInstance();
+            cal.set(year, month, dayOfMonth);
+            selectedDateKey = SmartScheduleManager.formatDateKey(year, month, dayOfMonth);
+            selectedDow = SmartScheduleManager.getPersianDow(cal);
+            updateCalendarInfo();
+        });
+
+        btnToggleSpecialDay.setOnClickListener(btn -> {
+            boolean marked = smartMgr.toggleSpecialDate(selectedDateKey);
+            updateCalendarInfo();
+            updateStatusCard();
+            BLEConnectionManager.getInstance(requireContext()).refreshDemoFromSettings();
+            String msg = marked
+                    ? "تاریخ " + selectedDateKey + " به‌عنوان روز خاص (مصرف بالا) ثبت شد"
+                    : "علامت روز خاص از تاریخ " + selectedDateKey + " برداشته شد";
+            Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
+        });
 
         seekSimHour.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
@@ -95,19 +133,67 @@ public class SmartAiFragment extends Fragment {
         etApiModel.setText(smartMgr.getApiModel());
         etApiUrl.setText(smartMgr.getApiUrl());
         tvAiSummary.setText(smartMgr.getAiSummary());
+        updateCalendarInfo();
         updateStatusCard();
+    }
+
+    private void updateCalendarInfo() {
+        String dayName = SmartScheduleManager.getPersianDayName(selectedDow);
+        boolean isWeekend = (selectedDow == 5 || selectedDow == 6);
+        boolean isSpecial = smartMgr.isSpecialDate(selectedDateKey);
+
+        String statusTag;
+        if (isSpecial) {
+            statusTag = "روز خاص علامت‌گذاری‌شده (ضریب مصرف بالا)";
+        } else if (selectedDow == 6) {
+            statusTag = "جمعه (تعطیل خودکار — ضریب ۱.۳x)";
+        } else if (selectedDow == 5) {
+            statusTag = "پنج‌شنبه (مصرف بالاتر خودکار — ضریب ۱.۱۵x)";
+        } else {
+            statusTag = "روز عادی هفته";
+        }
+
+        tvSelectedDateInfo.setText(String.format(Locale.US,
+                "تاریخ: %s (%s) — %s", selectedDateKey, dayName, statusTag));
+
+        btnToggleSpecialDay.setText(isSpecial
+                ? "حذف علامت روز خاص برای " + selectedDateKey
+                : "علامت‌گذاری " + selectedDateKey + " به‌عنوان روز خاص");
+
+        List<String> specials = smartMgr.getSpecialDatesList();
+        if (specials.isEmpty()) {
+            tvSpecialDatesList.setText("روزهای خاص ثبت‌شده: موردی ثبت نشده");
+        } else {
+            StringBuilder sb = new StringBuilder("روزهای خاص ثبت‌شده: ");
+            for (int i = 0; i < specials.size(); i++) {
+                if (i > 0) sb.append(" ، ");
+                sb.append(specials.get(i));
+            }
+            tvSpecialDatesList.setText(sb.toString());
+        }
+        if (isWeekend && !isSpecial) {
+            btnToggleSpecialDay.setText("افزودن تاکید روز خاص برای " + selectedDateKey);
+        }
     }
 
     private void updateStatusCard() {
         int h = smartMgr.getActiveHour();
-        tvSimHourLabel.setText(String.format("ساعت شبیه‌سازی: %02d:00", smartMgr.getDemoSimHour()));
-        tvSmartPhase.setText(String.format("ساعت %02d:00 — %s", h, smartMgr.getPhaseNameForHour(h)));
-        tvSmartThresholds.setText(String.format(
-                "حد پایین پویا: %d%%  |  هدف پر شدن: %d%%  |  مصرف: %.1f%%/ساعت",
+        String todayName = SmartScheduleManager.getPersianDayName(smartMgr.getTodayPersianDow());
+        tvSimHourLabel.setText(String.format(Locale.US, "ساعت شبیه‌سازی: %02d:00", smartMgr.getDemoSimHour()));
+        tvSmartPhase.setText(String.format(Locale.US, "امروز %s | ساعت %02d:00 — %s",
+                todayName, h, smartMgr.getPhaseNameForHour(h)));
+        tvSmartThresholds.setText(String.format(Locale.US,
+                "حد پایین پویا: %d%%  |  هدف: %d%%  |  مصرف EMA: %.1f%%/h",
                 smartMgr.getMinPctForHour(h),
                 smartMgr.getTargetPctForHour(h),
                 smartMgr.getConsumptionPctForHour(h)
         ));
+
+        BLEConnectionManager bleMgr = BLEConnectionManager.getInstance(requireContext());
+        boolean connected = bleMgr.isDemoMode() || bleMgr.getBle().getState() == BLEManager.State.READY;
+        String extra = smartMgr.isSpikeBoostActive() ? " | " + smartMgr.getLastSpikeInfo() : "";
+        tvProbeAndFallbackStatus.setText(
+                smartMgr.getProbeStatusText(h) + "\n" + smartMgr.getControlModeStatus(connected) + extra);
     }
 
     private void saveAndRunAi() {
@@ -125,7 +211,7 @@ public class SmartAiFragment extends Fragment {
 
         if (smartMgr.getApiKey().isEmpty()) {
             tvAiSummary.setText(smartMgr.getAiSummary());
-            Toast.makeText(requireContext(), "تنظیمات ذخیره شد (الگوریتم محلی فعال)", Toast.LENGTH_SHORT).show();
+            Toast.makeText(requireContext(), "تنظیمات ذخیره شد (الگوریتم محلی EMA ۷×۲۴ فعال)", Toast.LENGTH_SHORT).show();
             return;
         }
 
