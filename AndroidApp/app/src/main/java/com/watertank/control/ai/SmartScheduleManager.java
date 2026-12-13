@@ -6,6 +6,7 @@ import android.os.Handler;
 import android.os.Looper;
 
 import com.watertank.control.model.AppSettings;
+import com.watertank.control.util.PersianCalendarHelper;
 import com.watertank.control.util.SettingsStorage;
 
 import org.json.JSONArray;
@@ -249,25 +250,20 @@ public class SmartScheduleManager {
 
     /** Returns 0=شنبه .. 6=جمعه */
     public static int getPersianDow(Calendar cal) {
-        return cal.get(Calendar.DAY_OF_WEEK) % 7;
+        return PersianCalendarHelper.getPersianDow(cal);
     }
 
     public int getTodayPersianDow() {
-        return getPersianDow(Calendar.getInstance());
+        return PersianCalendarHelper.getPersianDow(PersianCalendarHelper.nowTehran());
     }
 
     public static String getPersianDayName(int dow) {
-        if (dow < 0 || dow >= PERSIAN_DAYS.length) return PERSIAN_DAYS[0];
-        return PERSIAN_DAYS[dow];
-    }
-
-    public static String formatDateKey(int year, int monthZeroBased, int dayOfMonth) {
-        return String.format(Locale.US, "%04d-%02d-%02d", year, monthZeroBased + 1, dayOfMonth);
+        return PersianCalendarHelper.getPersianDayName(dow);
     }
 
     public static String getTodayDateKey() {
-        Calendar c = Calendar.getInstance();
-        return formatDateKey(c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH));
+        int[] j = PersianCalendarHelper.getTodayJalaliTehran();
+        return PersianCalendarHelper.formatJalaliKey(j[0], j[1], j[2]);
     }
 
     public boolean isSpecialDate(String dateKey) {
@@ -355,7 +351,7 @@ public class SmartScheduleManager {
 
     public String buildEspScheduleJson() {
         try {
-            Calendar cal = Calendar.getInstance();
+            Calendar cal = PersianCalendarHelper.nowTehran();
             int hr = demoUseSimHour ? getActiveHour() : cal.get(Calendar.HOUR_OF_DAY);
             int mn = cal.get(Calendar.MINUTE);
             int sc = cal.get(Calendar.SECOND);
@@ -479,7 +475,7 @@ public class SmartScheduleManager {
 
     public int getActiveHour() {
         if (demoUseSimHour) return Math.max(0, Math.min(23, demoSimHour));
-        return Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        return PersianCalendarHelper.nowTehran().get(Calendar.HOUR_OF_DAY);
     }
 
     public int getMinPctForHour(int hour) {

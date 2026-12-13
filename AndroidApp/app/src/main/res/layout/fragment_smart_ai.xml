@@ -123,10 +123,67 @@
                     android:textSize="12sp"
                     android:layout_marginBottom="@dimen/spacing_s" />
 
-                <CalendarView
-                    android:id="@+id/calendarSpecialDays"
+                <!-- Shamsi (Jalali) Month Header -->
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layoutDirection="rtl"
+                    android:layout_marginBottom="@dimen/spacing_xs">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnPrevMonth"
+                        style="@style/Widget.WaterTank.Button.Outlined"
+                        android:layout_width="48dp"
+                        android:layout_height="40dp"
+                        android:minHeight="40dp"
+                        android:padding="0dp"
+                        android:text="◀" />
+
+                    <TextView
+                        android:id="@+id/tvJalaliMonthYear"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="آذر 1405"
+                        android:textColor="@color/brand_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnNextMonth"
+                        style="@style/Widget.WaterTank.Button.Outlined"
+                        android:layout_width="48dp"
+                        android:layout_height="40dp"
+                        android:minHeight="40dp"
+                        android:padding="0dp"
+                        android:text="▶" />
+                </LinearLayout>
+
+                <!-- Weekday Headers (Sat..Fri) -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:layoutDirection="rtl"
+                    android:layout_marginBottom="4dp">
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="ش" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/text_secondary" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="ی" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/text_secondary" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="د" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/text_secondary" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="س" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/text_secondary" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="چ" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/text_secondary" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="پ" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/status_warning" />
+                    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:gravity="center" android:text="ج" android:textSize="12sp" android:textStyle="bold" android:textColor="@color/status_error" />
+                </LinearLayout>
+
+                <GridLayout
+                    android:id="@+id/gridShamsiCalendar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:columnCount="7"
+                    android:layoutDirection="rtl"
                     android:layout_marginBottom="@dimen/spacing_s" />
 
                 <TextView

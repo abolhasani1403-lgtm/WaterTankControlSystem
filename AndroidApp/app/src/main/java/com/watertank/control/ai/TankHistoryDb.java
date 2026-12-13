@@ -6,6 +6,8 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
+import com.watertank.control.util.PersianCalendarHelper;
+
 import java.util.Calendar;
 import java.util.Locale;
 
@@ -66,15 +68,9 @@ public class TankHistoryDb extends SQLiteOpenHelper {
         onCreate(db);
     }
 
-    /** Returns 0=بهار, 1=تابستان, 2=پاییز, 3=زمستان */
+    /** Returns 0=بهار, 1=تابستان, 2=پاییز, 3=زمستان (Jalali/Tehran) */
     public static int getCurrentSeasonIndex() {
-        Calendar c = Calendar.getInstance();
-        int m = c.get(Calendar.MONTH) + 1; // 1..12
-        int d = c.get(Calendar.DAY_OF_MONTH);
-        if ((m == 3 && d >= 21) || m == 4 || m == 5 || (m == 6 && d <= 21)) return 0;
-        if ((m == 6 && d >= 22) || m == 7 || m == 8 || (m == 9 && d <= 22)) return 1;
-        if ((m == 9 && d >= 23) || m == 10 || m == 11 || (m == 12 && d <= 21)) return 2;
-        return 3;
+        return PersianCalendarHelper.getCurrentSeasonIndexTehran();
     }
 
     public static String getSeasonNameFa(int seasonIdx) {
@@ -86,9 +82,9 @@ public class TankHistoryDb extends SQLiteOpenHelper {
                                 float avgLevelPct, boolean waterCut, boolean powerCut, boolean intakeOk) {
         if (dateKey == null || hour < 0 || hour > 23) return;
         try {
-            Calendar c = Calendar.getInstance();
-            int year = c.get(Calendar.YEAR);
-            int month = c.get(Calendar.MONTH) + 1;
+            int[] j = PersianCalendarHelper.getTodayJalaliTehran();
+            int year = j[0];
+            int month = j[1];
             int season = getCurrentSeasonIndex();
 
             ContentValues cv = new ContentValues();

@@ -1,11 +1,15 @@
 package com.watertank.control.ui;
 
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.CalendarView;
 import android.widget.CheckBox;
+import android.widget.GridLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -20,26 +24,30 @@ import com.watertank.control.R;
 import com.watertank.control.ai.SmartScheduleManager;
 import com.watertank.control.ble.BLEConnectionManager;
 import com.watertank.control.ble.BLEManager;
+import com.watertank.control.util.PersianCalendarHelper;
 
-import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Smart AI, 7x24 EMA Learning & Operator Calendar Management Fragment.
+ * Smart AI, 7x24 EMA Learning & Shamsi (Jalali) Operator Calendar Fragment (Tehran Time).
  * Author: Ehsan Abolhasani (احسان ابوالحسنی)
  */
 public class SmartAiFragment extends Fragment {
 
     private TextView tvSmartPhase, tvSmartThresholds, tvProbeAndFallbackStatus, tvSeasonalStats;
-    private TextView tvSimHourLabel, tvAiSummary, tvSelectedDateInfo, tvSpecialDatesList;
+    private TextView tvSimHourLabel, tvAiSummary, tvSelectedDateInfo, tvSpecialDatesList, tvJalaliMonthYear;
     private CheckBox cbAiEnabled, cbIntakeSensorEnabled, cbUseSimHour, cbIsHoliday;
     private SeekBar seekSimHour;
-    private CalendarView calendarSpecialDays;
-    private MaterialButton btnToggleSpecialDay, btnSyncToEsp32, btnRunAiAnalyze;
+    private GridLayout gridShamsiCalendar;
+    private MaterialButton btnPrevMonth, btnNextMonth, btnToggleSpecialDay, btnSyncToEsp32, btnRunAiAnalyze;
     private TextInputEditText etWaterCutHours, etPowerCutHours, etApiKey, etApiModel, etApiUrl;
 
     private SmartScheduleManager smartMgr;
+
+    // Displayed Shamsi month & selected Shamsi date
+    private int viewJYear, viewJMonth;
+    private int selJYear, selJMonth, selJDay;
     private String selectedDateKey;
     private int selectedDow;
 
@@ -53,20 +61,24 @@ public class SmartAiFragment extends Fragment {
         tvSmartPhase = v.findViewById(R.id.tvSmartPhase);
         tvSmartThresholds = v.findViewById(R.id.tvSmartThresholds);
         tvProbeAndFallbackStatus = v.findViewById(R.id.tvProbeAndFallbackStatus);
+        tvSeasonalStats = v.findViewById(R.id.tvSeasonalStats);
         tvSimHourLabel = v.findViewById(R.id.tvSimHourLabel);
         tvAiSummary = v.findViewById(R.id.tvAiSummary);
         tvSelectedDateInfo = v.findViewById(R.id.tvSelectedDateInfo);
         tvSpecialDatesList = v.findViewById(R.id.tvSpecialDatesList);
+        tvJalaliMonthYear = v.findViewById(R.id.tvJalaliMonthYear);
 
-        tvSeasonalStats = v.findViewById(R.id.tvSeasonalStats);
         cbAiEnabled = v.findViewById(R.id.cbAiEnabled);
         cbIntakeSensorEnabled = v.findViewById(R.id.cbIntakeSensorEnabled);
-        btnSyncToEsp32 = v.findViewById(R.id.btnSyncToEsp32);
         cbUseSimHour = v.findViewById(R.id.cbUseSimHour);
         cbIsHoliday = v.findViewById(R.id.cbIsHoliday);
         seekSimHour = v.findViewById(R.id.seekSimHour);
-        calendarSpecialDays = v.findViewById(R.id.calendarSpecialDays);
+
+        gridShamsiCalendar = v.findViewById(R.id.gridShamsiCalendar);
+        btnPrevMonth = v.findViewById(R.id.btnPrevMonth);
+        btnNextMonth = v.findViewById(R.id.btnNextMonth);
         btnToggleSpecialDay = v.findViewById(R.id.btnToggleSpecialDay);
+        btnSyncToEsp32 = v.findViewById(R.id.btnSyncToEsp32);
 
         etWaterCutHours = v.findViewById(R.id.etWaterCutHours);
         etPowerCutHours = v.findViewById(R.id.etPowerCutHours);
@@ -75,30 +87,57 @@ public class SmartAiFragment extends Fragment {
         etApiUrl = v.findViewById(R.id.etApiUrl);
         btnRunAiAnalyze = v.findViewById(R.id.btnRunAiAnalyze);
 
-        Calendar today = Calendar.getInstance();
-        selectedDateKey = SmartScheduleManager.getTodayDateKey();
-        selectedDow = SmartScheduleManager.getPersianDow(today);
+        int[] todayJ = PersianCalendarHelper.getTodayJalaliTehran();
+        viewJYear = selJYear = todayJ[0];
+        viewJMonth = selJMonth = todayJ[1];
+        selJDay = todayJ[2];
+        selectedDateKey = PersianCalendarHelper.formatJalaliKey(selJYear, selJMonth, selJDay);
+        selectedDow = PersianCalendarHelper.getJalaliDow(selJYear, selJMonth, selJDay);
 
         populateUi();
 
-        calendarSpecialDays.setOnDateChangeListener((view, year, month, dayOfMonth) -> {
-            Calendar cal = Calendar.getInstance();
-            cal.set(year, month, dayOfMonth);
-            selectedDateKey = SmartScheduleManager.formatDateKey(year, month, dayOfMonth);
-            selectedDow = SmartScheduleManager.getPersianDow(cal);
-            updateCalendarInfo();
+        btnPrevMonth.setOnClickListener(btn -> {
+            viewJMonth--;
+            if (viewJMonth < 1) {
+                viewJMonth = 12;
+                viewJYear--;
+            }
+            renderShamsiCalendar();
+        });
+
+        btnNextMonth.setOnClickListener(btn -> {
+            viewJMonth++;
+            if (viewJMonth > 12) {
+                viewJMonth = 1;
+                viewJYear++;
+            }
+            renderShamsiCalendar();
         });
 
         btnToggleSpecialDay.setOnClickListener(btn -> {
             boolean marked = smartMgr.toggleSpecialDate(selectedDateKey);
+            renderShamsiCalendar();
             updateCalendarInfo();
             updateStatusCard();
             BLEConnectionManager.getInstance(requireContext()).refreshDemoFromSettings();
-        BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(null);
+            String disp = PersianCalendarHelper.formatJalaliDisplay(selectedDateKey);
             String msg = marked
-                    ? "تاریخ " + selectedDateKey + " به‌عنوان روز خاص (مصرف بالا) ثبت شد"
-                    : "علامت روز خاص از تاریخ " + selectedDateKey + " برداشته شد";
+                    ? "تاریخ " + disp + " به‌عنوان روز خاص (مصرف بالا) ثبت شد"
+                    : "علامت روز خاص از تاریخ " + disp + " برداشته شد";
             Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
+        });
+
+        btnSyncToEsp32.setOnClickListener(btn -> {
+            smartMgr.setAiEnabled(cbAiEnabled.isChecked());
+            smartMgr.setIntakeSensorEnabled(cbIntakeSensorEnabled.isChecked());
+            smartMgr.recomputeLocalSchedule();
+            BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(ok -> {
+                if (!isAdded()) return;
+                Toast.makeText(requireContext(),
+                        ok ? "برنامه ۲۴ ساعته و ساعت تهران روی ESP32 ذخیره شد"
+                           : "بلوتوث متصل نیست؛ برنامه در اتصال بعدی خودکار ارسال می‌شود",
+                        Toast.LENGTH_SHORT).show();
+            });
         });
 
         seekSimHour.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
@@ -121,20 +160,6 @@ public class SmartAiFragment extends Fragment {
             updateStatusCard();
         });
 
-        btnSyncToEsp32.setOnClickListener(btn -> {
-            smartMgr.setAiEnabled(cbAiEnabled.isChecked());
-        smartMgr.setIntakeSensorEnabled(cbIntakeSensorEnabled.isChecked());
-            smartMgr.setIntakeSensorEnabled(cbIntakeSensorEnabled.isChecked());
-            smartMgr.recomputeLocalSchedule();
-            BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(ok -> {
-                if (!isAdded()) return;
-                Toast.makeText(requireContext(),
-                        ok ? "برنامه ۲۴ ساعته و ساعت روی ESP32 ذخیره شد"
-                           : "بلوتوث متصل نیست؛ برنامه در اتصال بعدی خودکار ارسال می‌شود",
-                        Toast.LENGTH_SHORT).show();
-            });
-        });
-
         btnRunAiAnalyze.setOnClickListener(btn -> saveAndRunAi());
 
         return v;
@@ -152,12 +177,97 @@ public class SmartAiFragment extends Fragment {
         etApiModel.setText(smartMgr.getApiModel());
         etApiUrl.setText(smartMgr.getApiUrl());
         tvAiSummary.setText(smartMgr.getAiSummary());
+        renderShamsiCalendar();
         updateCalendarInfo();
         updateStatusCard();
     }
 
+    private void renderShamsiCalendar() {
+        tvJalaliMonthYear.setText(String.format(Locale.US, "%s %d",
+                PersianCalendarHelper.getJalaliMonthName(viewJMonth), viewJYear));
+
+        gridShamsiCalendar.removeAllViews();
+        int firstDow = PersianCalendarHelper.getJalaliDow(viewJYear, viewJMonth, 1);
+        int daysInMonth = PersianCalendarHelper.getJalaliMonthDays(viewJYear, viewJMonth);
+        int[] todayJ = PersianCalendarHelper.getTodayJalaliTehran();
+        float density = getResources().getDisplayMetrics().density;
+        int cellHeight = Math.round(38 * density);
+        int marginPx = Math.round(2 * density);
+
+        for (int i = 0; i < 42; i++) {
+            int dayNum = i - firstDow + 1;
+            TextView tv = new TextView(requireContext());
+            GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
+            lp.width = 0;
+            lp.height = cellHeight;
+            lp.columnSpec = GridLayout.spec(i % 7, 1f);
+            lp.rowSpec = GridLayout.spec(i / 7);
+            lp.setMargins(marginPx, marginPx, marginPx, marginPx);
+            tv.setLayoutParams(lp);
+            tv.setGravity(Gravity.CENTER);
+            tv.setTextSize(13f);
+
+            if (dayNum < 1 || dayNum > daysInMonth) {
+                tv.setText("");
+                gridShamsiCalendar.addView(tv);
+                continue;
+            }
+
+            final int clickedDay = dayNum;
+            String key = PersianCalendarHelper.formatJalaliKey(viewJYear, viewJMonth, dayNum);
+            boolean isSelected = key.equals(selectedDateKey);
+            boolean isToday = (viewJYear == todayJ[0] && viewJMonth == todayJ[1] && dayNum == todayJ[2]);
+            boolean isSpecial = smartMgr.isSpecialDate(key);
+            int dow = i % 7;
+
+            tv.setText(String.valueOf(dayNum));
+
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(8 * density);
+
+            if (isSelected) {
+                bg.setColor(Color.parseColor("#0B4F8A"));
+                tv.setTextColor(Color.WHITE);
+                tv.setTypeface(null, Typeface.BOLD);
+            } else if (isSpecial) {
+                bg.setColor(Color.parseColor("#FEF3C7"));
+                bg.setStroke(Math.round(1.5f * density), Color.parseColor("#D97706"));
+                tv.setTextColor(Color.parseColor("#92400E"));
+                tv.setTypeface(null, Typeface.BOLD);
+            } else if (isToday) {
+                bg.setColor(Color.parseColor("#E0F2FE"));
+                bg.setStroke(Math.round(1.5f * density), Color.parseColor("#0284C7"));
+                tv.setTextColor(Color.parseColor("#0369A1"));
+                tv.setTypeface(null, Typeface.BOLD);
+            } else {
+                bg.setColor(Color.TRANSPARENT);
+                if (dow == 6) {
+                    tv.setTextColor(Color.parseColor("#DC2626")); // جمعه
+                } else if (dow == 5) {
+                    tv.setTextColor(Color.parseColor("#D97706")); // پنج‌شنبه
+                } else {
+                    tv.setTextColor(Color.parseColor("#1E293B"));
+                }
+            }
+            tv.setBackground(bg);
+
+            tv.setOnClickListener(cell -> {
+                selJYear = viewJYear;
+                selJMonth = viewJMonth;
+                selJDay = clickedDay;
+                selectedDateKey = PersianCalendarHelper.formatJalaliKey(selJYear, selJMonth, selJDay);
+                selectedDow = PersianCalendarHelper.getJalaliDow(selJYear, selJMonth, selJDay);
+                renderShamsiCalendar();
+                updateCalendarInfo();
+            });
+
+            gridShamsiCalendar.addView(tv);
+        }
+    }
+
     private void updateCalendarInfo() {
         String dayName = SmartScheduleManager.getPersianDayName(selectedDow);
+        String dispDate = PersianCalendarHelper.formatJalaliDisplay(selectedDateKey);
         boolean isWeekend = (selectedDow == 5 || selectedDow == 6);
         boolean isSpecial = smartMgr.isSpecialDate(selectedDateKey);
 
@@ -173,11 +283,15 @@ public class SmartAiFragment extends Fragment {
         }
 
         tvSelectedDateInfo.setText(String.format(Locale.US,
-                "تاریخ: %s (%s) — %s", selectedDateKey, dayName, statusTag));
+                "تاریخ شمسی: %s (%s) — %s", dispDate, dayName, statusTag));
 
-        btnToggleSpecialDay.setText(isSpecial
-                ? "حذف علامت روز خاص برای " + selectedDateKey
-                : "علامت‌گذاری " + selectedDateKey + " به‌عنوان روز خاص");
+        if (isSpecial) {
+            btnToggleSpecialDay.setText("حذف علامت روز خاص برای " + dispDate);
+        } else if (isWeekend) {
+            btnToggleSpecialDay.setText("افزودن تاکید روز خاص برای " + dispDate);
+        } else {
+            btnToggleSpecialDay.setText("علامت‌گذاری " + dispDate + " به‌عنوان روز خاص");
+        }
 
         List<String> specials = smartMgr.getSpecialDatesList();
         if (specials.isEmpty()) {
@@ -186,21 +300,22 @@ public class SmartAiFragment extends Fragment {
             StringBuilder sb = new StringBuilder("روزهای خاص ثبت‌شده: ");
             for (int i = 0; i < specials.size(); i++) {
                 if (i > 0) sb.append(" ، ");
-                sb.append(specials.get(i));
+                sb.append(PersianCalendarHelper.formatJalaliDisplay(specials.get(i)));
             }
             tvSpecialDatesList.setText(sb.toString());
-        }
-        if (isWeekend && !isSpecial) {
-            btnToggleSpecialDay.setText("افزودن تاکید روز خاص برای " + selectedDateKey);
         }
     }
 
     private void updateStatusCard() {
         int h = smartMgr.getActiveHour();
         String todayName = SmartScheduleManager.getPersianDayName(smartMgr.getTodayPersianDow());
+        String tehranClock = PersianCalendarHelper.getTehranTimeString();
+        String todayShamsi = PersianCalendarHelper.formatJalaliDisplay(SmartScheduleManager.getTodayDateKey());
+
         tvSimHourLabel.setText(String.format(Locale.US, "ساعت شبیه‌سازی: %02d:00", smartMgr.getDemoSimHour()));
-        tvSmartPhase.setText(String.format(Locale.US, "امروز %s | ساعت %02d:00 — %s",
-                todayName, h, smartMgr.getPhaseNameForHour(h)));
+        tvSmartPhase.setText(String.format(Locale.US,
+                "تهران %s (%s — ساعت %s) | فاز %02d:00: %s",
+                todayShamsi, todayName, tehranClock, h, smartMgr.getPhaseNameForHour(h)));
         tvSmartThresholds.setText(String.format(Locale.US,
                 "حد پایین پویا: %d%%  |  هدف: %d%%  |  مصرف EMA: %.1f%%/h",
                 smartMgr.getMinPctForHour(h),
@@ -218,6 +333,7 @@ public class SmartAiFragment extends Fragment {
 
     private void saveAndRunAi() {
         smartMgr.setAiEnabled(cbAiEnabled.isChecked());
+        smartMgr.setIntakeSensorEnabled(cbIntakeSensorEnabled.isChecked());
         smartMgr.setDemoUseSimHour(cbUseSimHour.isChecked());
         smartMgr.setHoliday(cbIsHoliday.isChecked());
         smartMgr.setWaterCutText(getTxt(etWaterCutHours));
@@ -228,6 +344,7 @@ public class SmartAiFragment extends Fragment {
         smartMgr.recomputeLocalSchedule();
         updateStatusCard();
         BLEConnectionManager.getInstance(requireContext()).refreshDemoFromSettings();
+        BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(null);
 
         if (smartMgr.getApiKey().isEmpty()) {
             tvAiSummary.setText(smartMgr.getAiSummary());
@@ -246,6 +363,7 @@ public class SmartAiFragment extends Fragment {
                 tvAiSummary.setText(summaryFa);
                 updateStatusCard();
                 BLEConnectionManager.getInstance(requireContext()).refreshDemoFromSettings();
+                BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(null);
                 Toast.makeText(requireContext(), "برنامه ۲۴ ساعته با هوش مصنوعی بهینه شد", Toast.LENGTH_SHORT).show();
             }
 
