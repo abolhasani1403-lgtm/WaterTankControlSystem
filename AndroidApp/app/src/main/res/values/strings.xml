@@ -60,11 +60,11 @@
 
     <!-- Settings -->
     <string name="settings_sensor_mode">حالت سنسور</string>
-    <string name="settings_tank_height">ارتفاع مخزن (mm)</string>
-    <string name="settings_tank_diameter">قطر مخزن (mm)</string>
-    <string name="settings_sensor_offset">فاصله سنسور تا کف (mm)</string>
-    <string name="settings_full_distance">فاصله سنسور تا سطح پر (mm)</string>
-    <string name="settings_offset">Offset (mm)</string>
+    <string name="settings_tank_height">ارتفاع مخزن (cm)</string>
+    <string name="settings_tank_diameter">قطر مخزن (cm)</string>
+    <string name="settings_sensor_offset">فاصله سنسور تا کف (cm)</string>
+    <string name="settings_full_distance">فاصله سنسور تا سطح پر (cm)</string>
+    <string name="settings_offset">Offset (cm)</string>
     <string name="settings_calibration">کالیبراسیون</string>
     <string name="settings_low_level">حداقل سطح روشن شدن پمپ (%)</string>
     <string name="settings_high_level">حداکثر سطح خاموش شدن پمپ (%)</string>

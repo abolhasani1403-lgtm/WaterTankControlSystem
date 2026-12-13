@@ -164,7 +164,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
         boolean usesUs = (settings.sensorMode != Constants.SENSOR_MODE_FLOAT);
         boolean usesReed = (settings.sensorMode != Constants.SENSOR_MODE_ULTRASONIC);
         boolean usInRange = (rawUsMm >= settings.usMinDistMm && rawUsMm <= settings.usMaxDistMm);
-        boolean usValid = usesUs && settings.usEnabled && usInRange;
+        boolean usValid = settings.usEnabled && usInRange;
 
         // Both Reed switches are CLOSED (true) when water is at/above them, OPEN (false) when below
         boolean reedHighClosed = usesReed && (rawUsMm <= reedHighDist);

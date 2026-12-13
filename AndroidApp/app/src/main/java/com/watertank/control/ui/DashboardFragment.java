@@ -34,7 +34,7 @@ import com.watertank.control.view.TankView;
 public class DashboardFragment extends Fragment implements BLEConnectionManager.DataListener {
 
     private TankView tankView;
-    private TextView tvLevelPct, tvLevelHeight, tvVolume, tvUsDistance;
+    private TextView tvLevelPct, tvLevelHeight, tvVolume, tvUsDistance, tvFloorRange;
     private TextView tvPump, tvFlow, tvFloatLow, tvFloatHigh, tvUs, tvSensorMode, tvNrf, tvBle;
     private TextView tvConnState, tvActiveAlarms;
     private TextView tvSystemState, tvBleState, tvNrfState, tvPumpState, tvErrorState;
@@ -66,6 +66,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         tvLevelHeight = v.findViewById(R.id.tvLevelHeight);
         tvVolume = v.findViewById(R.id.tvVolumeLiters);
         tvUsDistance = v.findViewById(R.id.tvUsDistance);
+        tvFloorRange = v.findViewById(R.id.tvFloorRange);
         tvPump = v.findViewById(R.id.tvPumpStatus);
         tvFlow = v.findViewById(R.id.tvFlowStatus);
         tvFloatLow = v.findViewById(R.id.tvFloatLow);
@@ -139,6 +140,8 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
     @Override
     public void onResume() {
         super.onResume();
+        settings = new SettingsStorage(requireContext()).load();
+        updateFloorRangeText(settings.sensorMode);
         ble = BLEConnectionManager.getInstance(requireContext());
         ble.addListener(this);
         // Render last known
@@ -167,11 +170,32 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         }
     }
 
+    private void updateFloorRangeText(int sensorMode) {
+        if (tvFloorRange == null || settings == null) return;
+        int tankH = settings.tankHeightMm > 0 ? settings.tankHeightMm : Constants.DEFAULT_TANK_HEIGHT;
+        int fullDist = Math.max(0, settings.fullDistMm);
+        int emptyDist = (settings.sensorOffsetMm > fullDist) ? settings.sensorOffsetMm : tankH;
+        int reedHighDist = settings.hallHighDistMm > 0 ? settings.hallHighDistMm : Constants.DEFAULT_HALL_HIGH_DIST;
+        int reedLowDist = reedHighDist + Constants.HALL_SPACING_MM;
+
+        double zeroFromFloorCm;
+        double hundredFromFloorCm;
+        if (sensorMode == Constants.SENSOR_MODE_FLOAT) {
+            zeroFromFloorCm = Math.max(0, emptyDist - reedLowDist) / 10.0;
+            hundredFromFloorCm = Math.max(0, emptyDist - reedHighDist) / 10.0;
+        } else {
+            zeroFromFloorCm = 0.0;
+            hundredFromFloorCm = Math.max(0, emptyDist - fullDist) / 10.0;
+        }
+        tvFloorRange.setText(String.format("از کف مخزن: ۰٪ = %.0f cm  |  ۱۰۰٪ = %.0f cm", zeroFromFloorCm, hundredFromFloorCm));
+    }
+
     private void applyEmptyState() {
         tvLevelPct.setText("--%");
-        tvLevelHeight.setText("-- mm");
+        tvLevelHeight.setText("-- cm");
         tvVolume.setText("-- L");
-        tvUsDistance.setText("-- mm");
+        tvUsDistance.setText("-- cm");
+        updateFloorRangeText(settings.sensorMode);
         tvPump.setText(R.string.dash_pump_off);
         tvPump.setTextColor(color(R.color.status_error));
         tvFlow.setText(R.string.dash_flow_no);
@@ -197,10 +221,11 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
                 tvLevelPct.setText("--%");
                 tankView.setLevel(0);
             }
-            tvLevelHeight.setText(t.levelMm + " mm");
+            tvLevelHeight.setText(String.format("%.1f cm", t.levelMm / 10.0));
             double vol = settings.computeVolumeLiters(t.levelMm);
             tvVolume.setText(String.format("%.1f L", vol));
-            tvUsDistance.setText(t.usValid ? (t.usMm + " mm") : "-- mm");
+            tvUsDistance.setText(t.usValid ? String.format("%.1f cm", t.usMm / 10.0) : "-- cm");
+            updateFloorRangeText(t.sensorMode);
 
             // Pump
             if (t.pumpState) {

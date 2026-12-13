@@ -86,7 +86,7 @@ public class SettingsFragment extends Fragment {
             @Override public void afterTextChanged(Editable s) {
                 try {
                     int high = Integer.parseInt(s.toString().trim());
-                    tvHallLowDistInfo.setText("فاصله رید سوئیچ پایین تا اولتراسونیک: " + (high + 500) + " mm (فاصله ثابت دو سنسور روی پایه: 500 mm)");
+                    tvHallLowDistInfo.setText("فاصله رید سوئیچ پایین تا اولتراسونیک: " + (high + 50) + " cm (فاصله ثابت دو سنسور روی پایه: 50 cm)");
                 } catch (Exception ignored) {}
             }
         });
@@ -117,11 +117,11 @@ public class SettingsFragment extends Fragment {
         cbUsEnabled.setChecked(settings.usEnabled);
         cbUsAlarmEnabled.setChecked(settings.usAlarmEnabled);
 
-        etTankHeight.setText(String.valueOf(settings.tankHeightMm));
-        etTankDiameter.setText(String.valueOf(settings.tankDiameterMm));
-        etSensorOffset.setText(String.valueOf(settings.sensorOffsetMm));
-        etFullDist.setText(String.valueOf(settings.fullDistMm));
-        etOffset.setText(String.valueOf(settings.offsetMm));
+        etTankHeight.setText(String.valueOf(settings.tankHeightMm / 10));
+        etTankDiameter.setText(String.valueOf(settings.tankDiameterMm / 10));
+        etSensorOffset.setText(String.valueOf(settings.sensorOffsetMm / 10));
+        etFullDist.setText(String.valueOf(settings.fullDistMm / 10));
+        etOffset.setText(String.valueOf(settings.offsetMm / 10));
         etCalibration.setText(String.valueOf(settings.calibration));
         etLowLevel.setText(String.valueOf(settings.lowLevelPct));
         etHighLevel.setText(String.valueOf(settings.highLevelPct));
@@ -130,12 +130,12 @@ public class SettingsFragment extends Fragment {
         etFlowPulse.setText(String.valueOf(settings.flowPulsePerLiter));
         etNrfTimeout.setText(String.valueOf(settings.nrfTimeoutMs));
         etNrfChannel.setText(String.valueOf(settings.nrfChannel));
-        etUsMinDist.setText(String.valueOf(settings.usMinDistMm));
-        etUsMaxDist.setText(String.valueOf(settings.usMaxDistMm));
+        etUsMinDist.setText(String.valueOf(settings.usMinDistMm / 10));
+        etUsMaxDist.setText(String.valueOf(settings.usMaxDistMm / 10));
         etUsAlarmLowPct.setText(String.valueOf(settings.usAlarmLowPct));
         etUsAlarmHighPct.setText(String.valueOf(settings.usAlarmHighPct));
-        etHallHighDist.setText(String.valueOf(settings.hallHighDistMm));
-        tvHallLowDistInfo.setText("فاصله رید سوئیچ پایین تا اولتراسونیک: " + (settings.hallHighDistMm + 500) + " mm (فاصله ثابت دو سنسور روی پایه: 500 mm)");
+        etHallHighDist.setText(String.valueOf(settings.hallHighDistMm / 10));
+        tvHallLowDistInfo.setText("فاصله رید سوئیچ پایین تا اولتراسونیک: " + ((settings.hallHighDistMm / 10) + 50) + " cm (فاصله ثابت دو سنسور روی پایه: 50 cm)");
     }
 
     private void applySettings() {
@@ -152,11 +152,11 @@ public class SettingsFragment extends Fragment {
         settings.usEnabled = cbUsEnabled.isChecked();
         settings.usAlarmEnabled = cbUsAlarmEnabled.isChecked();
 
-        try { settings.tankHeightMm = parseInt(etTankHeight); } catch (Exception ignored) {}
-        try { settings.tankDiameterMm = parseInt(etTankDiameter); } catch (Exception ignored) {}
-        try { settings.sensorOffsetMm = parseInt(etSensorOffset); } catch (Exception ignored) {}
-        try { settings.fullDistMm = parseInt(etFullDist); } catch (Exception ignored) {}
-        try { settings.offsetMm = parseInt(etOffset); } catch (Exception ignored) {}
+        try { settings.tankHeightMm = parseInt(etTankHeight) * 10; } catch (Exception ignored) {}
+        try { settings.tankDiameterMm = parseInt(etTankDiameter) * 10; } catch (Exception ignored) {}
+        try { settings.sensorOffsetMm = parseInt(etSensorOffset) * 10; } catch (Exception ignored) {}
+        try { settings.fullDistMm = parseInt(etFullDist) * 10; } catch (Exception ignored) {}
+        try { settings.offsetMm = parseInt(etOffset) * 10; } catch (Exception ignored) {}
         try { settings.calibration = Float.parseFloat(etCalibration.getText().toString()); } catch (Exception ignored) {}
         try { settings.lowLevelPct = parseInt(etLowLevel); } catch (Exception ignored) {}
         try { settings.highLevelPct = parseInt(etHighLevel); } catch (Exception ignored) {}
@@ -165,11 +165,11 @@ public class SettingsFragment extends Fragment {
         try { settings.flowPulsePerLiter = parseInt(etFlowPulse); } catch (Exception ignored) {}
         try { settings.nrfTimeoutMs = parseInt(etNrfTimeout); } catch (Exception ignored) {}
         try { settings.nrfChannel = parseInt(etNrfChannel); } catch (Exception ignored) {}
-        try { settings.usMinDistMm = parseInt(etUsMinDist); } catch (Exception ignored) {}
-        try { settings.usMaxDistMm = parseInt(etUsMaxDist); } catch (Exception ignored) {}
+        try { settings.usMinDistMm = parseInt(etUsMinDist) * 10; } catch (Exception ignored) {}
+        try { settings.usMaxDistMm = parseInt(etUsMaxDist) * 10; } catch (Exception ignored) {}
         try { settings.usAlarmLowPct = parseInt(etUsAlarmLowPct); } catch (Exception ignored) {}
         try { settings.usAlarmHighPct = parseInt(etUsAlarmHighPct); } catch (Exception ignored) {}
-        try { settings.hallHighDistMm = parseInt(etHallHighDist); } catch (Exception ignored) {}
+        try { settings.hallHighDistMm = parseInt(etHallHighDist) * 10; } catch (Exception ignored) {}
 
         // Save locally
         new SettingsStorage(requireContext()).save(settings);

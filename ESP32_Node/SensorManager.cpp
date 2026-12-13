@@ -68,29 +68,21 @@ void SensorManager::update() {
   // Always read floats (cheap, used as fail-safe in hybrid)
   readFloats();
 
-  // Read ultrasonic only when mode requires it
-  if (_mode == SENSOR_MODE_ULTRASONIC || _mode == SENSOR_MODE_HYBRID) {
-    uint16_t dist = readUltrasonic();
-    _totalUsReadings++;
-    if (dist >= US_MIN_DISTANCE_MM && dist <= US_MAX_DISTANCE_MM) {
-      _ultrasonicMm = dist;
-      _usValid = true;
-      _lastValidUsMs = now;
-    } else {
-      _failedUsReadings++;
-      if (now - _lastValidUsMs > SENSOR_INVALID_TIMEOUT) {
-        _usValid = false;
+  // Always read ultrasonic so distance to water surface is visible even in Reed-Switch-only mode
+  uint16_t dist = readUltrasonic();
+  _totalUsReadings++;
+  if (dist >= US_MIN_DISTANCE_MM && dist <= US_MAX_DISTANCE_MM) {
+    _ultrasonicMm = dist;
+    _usValid = true;
+    _lastValidUsMs = now;
+  } else {
+    _failedUsReadings++;
+    if (now - _lastValidUsMs > SENSOR_INVALID_TIMEOUT) {
+      _usValid = false;
+      if (_mode == SENSOR_MODE_ULTRASONIC || _mode == SENSOR_MODE_HYBRID) {
         _sensorFailFlags |= ALARM_ULTRASONIC_BAD;
       }
     }
-  } else {
-    _usValid = false;
-    _ultrasonicMm = 0;
-  }
-
-  // In float-only mode, ultrasonic is not used
-  if (_mode == SENSOR_MODE_FLOAT) {
-    _usValid = false;
   }
 
   // Validate float health (we always have them connected in hybrid/float modes)

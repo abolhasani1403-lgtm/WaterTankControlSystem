@@ -77,6 +77,11 @@
             app:contentPadding="14dp"
             android:layout_marginBottom="@dimen/spacing_m">
 
+          <LinearLayout
+              android:layout_width="match_parent"
+              android:layout_height="wrap_content"
+              android:orientation="vertical">
+
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -130,7 +135,7 @@
                             android:id="@+id/tvLevelHeight"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="0 mm"
+                            android:text="0 cm"
                             android:textColor="@color/text_primary"
                             android:textStyle="bold"
                             android:textSize="18sp" />
@@ -185,7 +190,7 @@
                             android:id="@+id/tvUsDistance"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="-- mm"
+                            android:text="-- cm"
                             android:textColor="@color/brand_primary"
                             android:textStyle="bold"
                             android:textSize="16sp" />
@@ -199,6 +204,21 @@
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvFloorRange"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_status_tile"
+                android:gravity="center"
+                android:paddingVertical="7dp"
+                android:paddingHorizontal="10dp"
+                android:text="محدوده سطح آب از کف مخزن: ۰٪ = 0 cm  |  ۱۰۰٪ = 140 cm"
+                android:textColor="@color/text_secondary"
+                android:textStyle="bold"
+                android:textSize="12sp" />
+          </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <!-- Connection Control Card -->
