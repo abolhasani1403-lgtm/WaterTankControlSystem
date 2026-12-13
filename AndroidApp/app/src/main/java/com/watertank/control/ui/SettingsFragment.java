@@ -4,7 +4,10 @@ import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.CheckBox;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
@@ -32,7 +35,8 @@ public class SettingsFragment extends Fragment {
     private TextInputEditText etTankHeight, etTankDiameter, etSensorOffset, etFullDist;
     private TextInputEditText etOffset, etCalibration, etLowLevel, etHighLevel;
     private TextInputEditText etFlowCheck, etRetryMin, etFlowPulse, etNrfTimeout, etNrfChannel;
-    private TextInputEditText etUsMinDist, etUsMaxDist, etUsAlarmLowPct, etUsAlarmHighPct;
+    private TextInputEditText etUsMinDist, etUsMaxDist, etUsAlarmLowPct, etUsAlarmHighPct, etHallHighDist;
+    private TextView tvHallLowDistInfo;
     private MaterialButton btnApply;
     private AppSettings settings;
 
@@ -73,6 +77,19 @@ public class SettingsFragment extends Fragment {
         etUsMaxDist = v.findViewById(R.id.etUsMaxDist);
         etUsAlarmLowPct = v.findViewById(R.id.etUsAlarmLowPct);
         etUsAlarmHighPct = v.findViewById(R.id.etUsAlarmHighPct);
+        etHallHighDist = v.findViewById(R.id.etHallHighDist);
+        tvHallLowDistInfo = v.findViewById(R.id.tvHallLowDistInfo);
+
+        etHallHighDist.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                try {
+                    int high = Integer.parseInt(s.toString().trim());
+                    tvHallLowDistInfo.setText("فاصله سنسور هال پایین تا اولتراسونیک: " + (high + 500) + " mm (فاصله ثابت دو سنسور روی پایه: 500 mm)");
+                } catch (Exception ignored) {}
+            }
+        });
 
         btnApply = v.findViewById(R.id.btnApplySettings);
 
@@ -117,6 +134,8 @@ public class SettingsFragment extends Fragment {
         etUsMaxDist.setText(String.valueOf(settings.usMaxDistMm));
         etUsAlarmLowPct.setText(String.valueOf(settings.usAlarmLowPct));
         etUsAlarmHighPct.setText(String.valueOf(settings.usAlarmHighPct));
+        etHallHighDist.setText(String.valueOf(settings.hallHighDistMm));
+        tvHallLowDistInfo.setText("فاصله سنسور هال پایین تا اولتراسونیک: " + (settings.hallHighDistMm + 500) + " mm (فاصله ثابت دو سنسور روی پایه: 500 mm)");
     }
 
     private void applySettings() {
@@ -150,6 +169,7 @@ public class SettingsFragment extends Fragment {
         try { settings.usMaxDistMm = parseInt(etUsMaxDist); } catch (Exception ignored) {}
         try { settings.usAlarmLowPct = parseInt(etUsAlarmLowPct); } catch (Exception ignored) {}
         try { settings.usAlarmHighPct = parseInt(etUsAlarmHighPct); } catch (Exception ignored) {}
+        try { settings.hallHighDistMm = parseInt(etHallHighDist); } catch (Exception ignored) {}
 
         // Save locally
         new SettingsStorage(requireContext()).save(settings);

@@ -46,6 +46,7 @@ public class SettingsStorage {
         s.usAlarmEnabled    = prefs.getBoolean(Constants.PREF_US_ALARM_ENABLED, Constants.DEFAULT_US_ALARM_ENABLED);
         s.usAlarmLowPct     = prefs.getInt(Constants.PREF_US_ALARM_LOW_PCT, Constants.DEFAULT_US_ALARM_LOW_PCT);
         s.usAlarmHighPct    = prefs.getInt(Constants.PREF_US_ALARM_HIGH_PCT, Constants.DEFAULT_US_ALARM_HIGH_PCT);
+        s.hallHighDistMm    = prefs.getInt(Constants.PREF_HALL_HIGH_DIST, Constants.DEFAULT_HALL_HIGH_DIST);
         return s;
     }
 
@@ -75,6 +76,7 @@ public class SettingsStorage {
         e.putBoolean(Constants.PREF_US_ALARM_ENABLED, s.usAlarmEnabled);
         e.putInt(Constants.PREF_US_ALARM_LOW_PCT, s.usAlarmLowPct);
         e.putInt(Constants.PREF_US_ALARM_HIGH_PCT, s.usAlarmHighPct);
+        e.putInt(Constants.PREF_HALL_HIGH_DIST, s.hallHighDistMm);
         e.apply();
     }
 }

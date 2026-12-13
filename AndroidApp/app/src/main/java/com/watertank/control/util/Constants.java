@@ -89,6 +89,7 @@ public final class Constants {
     public static final String PREF_US_ALARM_ENABLED = "us_alarm_enabled";
     public static final String PREF_US_ALARM_LOW_PCT = "us_alarm_low_pct";
     public static final String PREF_US_ALARM_HIGH_PCT = "us_alarm_high_pct";
+    public static final String PREF_HALL_HIGH_DIST = "hall_high_dist_mm";
 
     // Default values
     public static final int DEFAULT_TANK_HEIGHT = 2000;
@@ -114,6 +115,8 @@ public final class Constants {
     public static final boolean DEFAULT_US_ALARM_ENABLED = true;
     public static final int DEFAULT_US_ALARM_LOW_PCT = 15;
     public static final int DEFAULT_US_ALARM_HIGH_PCT = 95;
+    public static final int DEFAULT_HALL_HIGH_DIST = 350;
+    public static final int HALL_SPACING_MM = 500;
 
     // Request codes
     public static final int REQ_BLUETOOTH_PERMISSIONS = 1001;

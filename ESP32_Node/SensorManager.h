@@ -55,6 +55,7 @@ public:
 
   /// Set sensor mode (from app)
   void setSensorMode(SensorMode mode) { _mode = mode; }
+  void setHallHighDist(uint16_t distMm) { _hallHighDistMm = distMm; }
 
   /// Set tank parameters (from app)
   void setTankParams(uint16_t heightMm, uint16_t diameterMm,
@@ -106,6 +107,7 @@ private:
   uint16_t _fullDistMm;
   int16_t  _offsetMm;
   float    _calibration;
+  uint16_t _hallHighDistMm;
 
   // ---- Timing ----
   uint32_t _lastSampleMs;

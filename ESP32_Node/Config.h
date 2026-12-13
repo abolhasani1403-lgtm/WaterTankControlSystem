@@ -43,6 +43,8 @@
 #define PIN_FLOAT_HIGH      (8)    // GPIO8
 #define FLOAT_ACTIVE_LOW    true   // true = float closes to GND when wet
 #define FLOAT_DEBOUNCE_MS   50u
+#define HALL_SPACING_MM     500u   // Fixed 50cm spacing between upper & lower Hall sensors
+#define DEFAULT_HALL_HIGH_DIST_MM 350u // Default 35cm from ultrasonic to upper Hall sensor
 
 /* NRF24L01 SPI pins (ESP32-C3 default HSPI) */
 #define PIN_NRF_CE          (10)   // GPIO10

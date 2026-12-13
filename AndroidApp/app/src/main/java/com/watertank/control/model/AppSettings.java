@@ -34,6 +34,9 @@ public class AppSettings {
     public int     usAlarmLowPct      = Constants.DEFAULT_US_ALARM_LOW_PCT;
     public int     usAlarmHighPct     = Constants.DEFAULT_US_ALARM_HIGH_PCT;
 
+    // Hall-effect float sensors (fixed 500mm apart on rod)
+    public int     hallHighDistMm     = Constants.DEFAULT_HALL_HIGH_DIST;
+
     /**
      * Compute tank volume in liters for a given water level (mm).
      * V = π * r² * h / 1,000,000  (mm³ to liters)

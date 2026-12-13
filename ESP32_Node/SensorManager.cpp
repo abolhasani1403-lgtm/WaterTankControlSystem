@@ -28,6 +28,7 @@ SensorManager::SensorManager()
   , _fullDistMm(DEFAULT_FULL_DISTANCE_MM)
   , _offsetMm(0)
   , _calibration(1.0f)
+  , _hallHighDistMm(DEFAULT_HALL_HIGH_DIST_MM)
   , _lastSampleMs(0)
   , _lastValidUsMs(0)
   , _lastValidFloatMs(0)
@@ -149,6 +150,11 @@ void SensorManager::readFloats() {
   _lastValidFloatMs = now;
   _floatLowValid  = true;
   _floatHighValid = true;
+
+  // Impossible physical state: upper Hall sensor closed while lower Hall sensor is open
+  if (!_floatLowState && _floatHighState) {
+    _sensorFailFlags |= ALARM_FLOAT_FAULT;
+  }
 }
 
 void SensorManager::computeLevel() {
@@ -175,18 +181,28 @@ void SensorManager::computeLevel() {
     }
 
     case SENSOR_MODE_FLOAT: {
-      // Floats only give discrete levels
+      // Two Hall-effect switches on fixed bracket (500mm apart, upper at _hallHighDistMm from US)
+      uint16_t hallLowDist = _hallHighDistMm + HALL_SPACING_MM;
       if (_floatHighState) {
-        levelMm = _tankHeightMm;
-        pct = 100;
+        int32_t lv = static_cast<int32_t>(sensorToEmptyMm) - static_cast<int32_t>(_hallHighDistMm);
+        if (lv < 0) lv = 0;
+        if (lv > _tankHeightMm) lv = _tankHeightMm;
+        levelMm = static_cast<uint16_t>(lv);
+        pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / _tankHeightMm);
       } else if (_floatLowState) {
-        // Low float active, level is somewhere above low threshold
-        // Approximate as ~50% as a safe placeholder (real value unknown)
-        levelMm = _tankHeightMm / 2;
-        pct = 50;
+        // Water is between lower and upper Hall sensors
+        int32_t midDist = static_cast<int32_t>(_hallHighDistMm) + (HALL_SPACING_MM / 2);
+        int32_t lv = static_cast<int32_t>(sensorToEmptyMm) - midDist;
+        if (lv < 0) lv = 0;
+        if (lv > _tankHeightMm) lv = _tankHeightMm;
+        levelMm = static_cast<uint16_t>(lv);
+        pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / _tankHeightMm);
       } else {
-        levelMm = 0;
-        pct = 0;
+        // Below lower Hall sensor
+        int32_t lv = static_cast<int32_t>(sensorToEmptyMm) - static_cast<int32_t>(hallLowDist) - 100;
+        if (lv < 0) lv = 0;
+        levelMm = static_cast<uint16_t>(lv);
+        pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / _tankHeightMm);
       }
       break;
     }
@@ -226,26 +242,24 @@ void SensorManager::crossCheck() {
     return;
   }
 
-  // Determine float-implied level ranges
-  // Low float active -> level >= LOW_THRESHOLD (say 25% of tank)
-  // High float active -> level >= HIGH_THRESHOLD (say 75% of tank)
-  const uint16_t lowThresholdMm  = _tankHeightMm / 4;
-  const uint16_t highThresholdMm = (_tankHeightMm * 3) / 4;
+  // Exact physical comparison against fixed Hall-effect sensor positions
+  // Upper Hall is at _hallHighDistMm from ultrasonic; Lower Hall is 500mm below it.
+  // Smaller _ultrasonicMm = higher water level!
+  const uint16_t hallHighDist = _hallHighDistMm;
+  const uint16_t hallLowDist  = _hallHighDistMm + HALL_SPACING_MM;
 
   bool mismatch = false;
 
-  if (_floatLowState && _levelMm < lowThresholdMm - MISMATCH_TOLERANCE_MM) {
-    // Float says level is high but ultrasonic says low
+  if (_floatLowState && _ultrasonicMm > hallLowDist + MISMATCH_TOLERANCE_MM) {
     mismatch = true;
   }
-  if (!_floatLowState && _levelMm > lowThresholdMm + MISMATCH_TOLERANCE_MM) {
-    // Float says level is low but ultrasonic says high
+  if (!_floatLowState && _ultrasonicMm + MISMATCH_TOLERANCE_MM < hallLowDist) {
     mismatch = true;
   }
-  if (_floatHighState && _levelMm < highThresholdMm - MISMATCH_TOLERANCE_MM) {
+  if (_floatHighState && _ultrasonicMm > hallHighDist + MISMATCH_TOLERANCE_MM) {
     mismatch = true;
   }
-  if (!_floatHighState && _levelMm > highThresholdMm + MISMATCH_TOLERANCE_MM) {
+  if (!_floatHighState && _ultrasonicMm + MISMATCH_TOLERANCE_MM < hallHighDist) {
     mismatch = true;
   }
 
