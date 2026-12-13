@@ -19,31 +19,35 @@
 
     <!-- Toolbar style -->
     <style name="Widget.WaterTank.Toolbar" parent="Widget.MaterialComponents.Toolbar.Primary">
-        <item name="android:background">@color/brand_primary</item>
+        <item name="android:background">@drawable/bg_toolbar_gradient</item>
         <item name="titleTextColor">@color/white</item>
-        <item name="subtitleTextColor">@color/bg_card_alt</item>
-        <item name="android:elevation">4dp</item>
+        <item name="subtitleTextColor">@color/status_info_light</item>
+        <item name="android:elevation">6dp</item>
     </style>
 
     <!-- Card style -->
     <style name="Widget.WaterTank.CardView" parent="Widget.MaterialComponents.CardView">
         <item name="cardBackgroundColor">@color/bg_card</item>
-        <item name="cardCornerRadius">12dp</item>
+        <item name="cardCornerRadius">16dp</item>
         <item name="cardElevation">2dp</item>
+        <item name="strokeColor">@color/divider</item>
+        <item name="strokeWidth">1dp</item>
         <item name="contentPadding">16dp</item>
     </style>
 
     <!-- Status card variants -->
     <style name="Widget.WaterTank.CardView.Status">
-        <item name="cardCornerRadius">16dp</item>
+        <item name="cardCornerRadius">20dp</item>
         <item name="cardElevation">3dp</item>
+        <item name="strokeColor">@color/border</item>
+        <item name="strokeWidth">1dp</item>
     </style>
 
     <!-- Section header -->
     <style name="TextAppearance.WaterTank.SectionHeader" parent="TextAppearance.MaterialComponents.Subtitle1">
         <item name="android:textStyle">bold</item>
-        <item name="android:textColor">@color/brand_primary_dark</item>
-        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">@color/brand_primary</item>
+        <item name="android:textSize">15sp</item>
     </style>
 
     <style name="TextAppearance.WaterTank.Label" parent="TextAppearance.MaterialComponents.Body2">
@@ -61,14 +65,20 @@
     </style>
 
     <style name="Widget.WaterTank.Button" parent="Widget.MaterialComponents.Button">
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textStyle">bold</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="android:minHeight">46dp</item>
     </style>
 
     <style name="Widget.WaterTank.Button.Outlined" parent="Widget.MaterialComponents.Button.OutlinedButton">
-        <item name="android:textSize">14sp</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="strokeColor">@color/border</item>
+        <item name="android:minHeight">46dp</item>
     </style>
 
 </resources>

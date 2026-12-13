@@ -2,7 +2,6 @@ package com.watertank.control.view;
 
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.Color;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
@@ -14,34 +13,36 @@ import android.view.View;
 import androidx.annotation.Nullable;
 
 /**
- * Custom view that draws a 3D-like cylindrical water tank.
- * The water level animates smoothly when set.
+ * Custom 3D-styled cylindrical glass/steel water tank with animated waves,
+ * rising micro-bubbles, adaptive level colors, and specular highlights.
  *
  * Author: Ehsan Abolhasani (احسان ابوالحسنی)
  */
 public class TankView extends View {
 
-    private static final int BACKGROUND_COLOR = 0xFFF5F7FA;
-    private static final int TANK_WALL_COLOR  = 0xFF90A4AE;
-    private static final int TANK_WALL_DARK   = 0xFF546E7A;
-    private static final int TANK_EMPTY_COLOR = 0xFFECEFF1;
-    private static final int WATER_TOP_COLOR  = 0xFF64B5F6;
-    private static final int WATER_MID_COLOR  = 0xFF1976D2;
-    private static final int WATER_BOTTOM_COLOR= 0xFF0D47A1;
+    private final Paint cylinderBackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint waterPaint        = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint waterWaveBackPaint= new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint waterTopPaint     = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint specularPaint     = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint rimPaint          = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint rimStrokePaint    = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint bubblePaint       = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint tickPaint         = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint markPaint         = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint shadowPaint       = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    private final Paint wallPaint     = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint wallDarkPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint emptyPaint    = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint waterPaint    = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint waterTopPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint textPaint     = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint gridPaint     = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint ellipsePaint  = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path clipPath = new Path();
+    private final Path waveFrontPath = new Path();
+    private final Path waveBackPath = new Path();
 
-    private float levelPercent = 0f;     // 0..100, current displayed
-    private float targetPercent = 0f;    // 0..100, target
+    private float levelPercent = 0f;
+    private float targetPercent = 0f;
+    private float wavePhase = 0f;
+    private float bubblePhase = 0f;
+    private float density = 1f;
 
-    private static final float ANIM_SPEED = 0.15f;
+    private static final float ANIM_SPEED = 0.12f;
 
     public TankView(Context context) {
         super(context);
@@ -59,182 +60,270 @@ public class TankView extends View {
     }
 
     private void init() {
-        wallPaint.setColor(TANK_WALL_COLOR);
-        wallPaint.setStyle(Paint.Style.FILL);
+        density = getResources().getDisplayMetrics().density;
 
-        wallDarkPaint.setColor(TANK_WALL_DARK);
-        wallDarkPaint.setStyle(Paint.Style.FILL);
-
-        emptyPaint.setColor(TANK_EMPTY_COLOR);
-        emptyPaint.setStyle(Paint.Style.FILL);
-
+        cylinderBackPaint.setStyle(Paint.Style.FILL);
         waterPaint.setStyle(Paint.Style.FILL);
-
-        waterTopPaint.setColor(WATER_TOP_COLOR);
+        waterWaveBackPaint.setStyle(Paint.Style.FILL);
         waterTopPaint.setStyle(Paint.Style.FILL);
+        specularPaint.setStyle(Paint.Style.FILL);
 
-        textPaint.setColor(0xFF37474F);
-        textPaint.setTextSize(28f);
-        textPaint.setTextAlign(Paint.Align.CENTER);
-        textPaint.setFakeBoldText(true);
+        rimPaint.setStyle(Paint.Style.FILL);
+        rimStrokePaint.setStyle(Paint.Style.STROKE);
+        rimStrokePaint.setStrokeWidth(1.5f * density);
+        rimStrokePaint.setColor(0xFF64748B);
 
-        gridPaint.setColor(0x33FFFFFF);
-        gridPaint.setStyle(Paint.Style.STROKE);
-        gridPaint.setStrokeWidth(1f);
+        bubblePaint.setStyle(Paint.Style.FILL);
+        bubblePaint.setColor(0x55FFFFFF);
 
-        ellipsePaint.setStyle(Paint.Style.FILL);
+        tickPaint.setColor(0xFF94A3B8);
+        tickPaint.setStrokeWidth(1.5f * density);
+
+        markPaint.setColor(0xFF475569);
+        markPaint.setTextSize(10.5f * density);
+        markPaint.setTextAlign(Paint.Align.LEFT);
+        markPaint.setFakeBoldText(true);
+
+        shadowPaint.setStyle(Paint.Style.FILL);
+        shadowPaint.setColor(0x1A0F172A);
     }
 
     public void setLevel(float pct) {
         if (pct < 0) pct = 0;
         if (pct > 100) pct = 100;
         targetPercent = pct;
-        invalidate();
+        postInvalidateOnAnimation();
     }
 
-    public float getLevel() { return targetPercent; }
+    public float getLevel() {
+        return targetPercent;
+    }
 
     @Override
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
 
-        // Smooth animation toward target
         if (Math.abs(levelPercent - targetPercent) > 0.1f) {
             levelPercent += (targetPercent - levelPercent) * ANIM_SPEED;
         } else {
             levelPercent = targetPercent;
         }
 
+        wavePhase += 0.08f;
+        if (wavePhase > (float) (Math.PI * 200)) wavePhase = 0f;
+        bubblePhase += 0.015f;
+        if (bubblePhase > 1f) bubblePhase -= 1f;
+
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        // Background
-        canvas.drawColor(BACKGROUND_COLOR);
+        float padLeft = w * 0.08f;
+        float padRight = w * 0.24f; // space for % scale on the right
+        float padY = h * 0.07f;
 
-        // Tank dimensions: leave some padding
-        float padX = w * 0.15f;
-        float padY = h * 0.08f;
-        float tankLeft = padX;
-        float tankRight = w - padX;
-        float tankTop = padY + 20f;  // space for top ellipse
-        float tankBottom = h - padY - 20f;  // space for bottom ellipse
+        float tankLeft = padLeft;
+        float tankRight = w - padRight;
         float tankWidth = tankRight - tankLeft;
+        if (tankWidth <= 20f) return;
+
+        float ellipseHeight = tankWidth * 0.20f;
+        float tankTop = padY + ellipseHeight * 0.6f;
+        float tankBottom = h - padY - ellipseHeight * 0.6f;
         float tankHeight = tankBottom - tankTop;
-        float ellipseHeight = tankWidth * 0.18f;  // 3D ellipse height
+        if (tankHeight <= 20f) return;
 
-        // ---- Draw bottom ellipse (full) ----
-        RectF bottomEllipse = new RectF(
-            tankLeft, tankBottom - ellipseHeight / 2,
-            tankRight, tankBottom + ellipseHeight / 2
+        // 1. Soft floor shadow under the tank
+        RectF floorShadow = new RectF(
+                tankLeft + tankWidth * 0.05f,
+                tankBottom - ellipseHeight * 0.35f + 5f * density,
+                tankRight - tankWidth * 0.05f,
+                tankBottom + ellipseHeight * 0.65f + 5f * density
         );
-        ellipsePaint.setColor(TANK_WALL_DARK);
-        canvas.drawOval(bottomEllipse, ellipsePaint);
+        canvas.drawOval(floorShadow, shadowPaint);
 
-        // ---- Draw tank body (back wall) ----
-        // Vertical rectangle representing the inside
-        RectF bodyRect = new RectF(tankLeft, tankTop, tankRight, tankBottom);
-        emptyPaint.setColor(TANK_EMPTY_COLOR);
-        canvas.drawRect(bodyRect, emptyPaint);
+        // 2. Bottom steel base flange
+        RectF bottomOuter = new RectF(
+                tankLeft - 3f * density, tankBottom - ellipseHeight / 2f,
+                tankRight + 3f * density, tankBottom + ellipseHeight / 2f + 4f * density
+        );
+        LinearGradient flangeGrad = new LinearGradient(
+                tankLeft, 0, tankRight, 0,
+                new int[]{0xFF475569, 0xFF94A3B8, 0xFFCBD5E1, 0xFF64748B, 0xFF334155},
+                new float[]{0f, 0.22f, 0.45f, 0.78f, 1f},
+                Shader.TileMode.CLAMP
+        );
+        rimPaint.setShader(flangeGrad);
+        canvas.drawOval(bottomOuter, rimPaint);
+        rimPaint.setShader(null);
 
-        // ---- Draw water ----
+        // 3. Cylinder body clip path (rounded bottom + straight walls + top)
+        clipPath.reset();
+        clipPath.moveTo(tankLeft, tankTop);
+        clipPath.lineTo(tankLeft, tankBottom);
+        clipPath.arcTo(new RectF(tankLeft, tankBottom - ellipseHeight / 2f, tankRight, tankBottom + ellipseHeight / 2f),
+                180f, -180f, false);
+        clipPath.lineTo(tankRight, tankTop);
+        clipPath.close();
+
+        // Draw empty glass/metallic interior with 3D cylindrical shading
+        LinearGradient bodyGrad = new LinearGradient(
+                tankLeft, 0, tankRight, 0,
+                new int[]{0xFFCBD5E1, 0xFFF1F5F9, 0xFFFFFFFF, 0xFFE2E8F0, 0xFF94A3B8},
+                new float[]{0f, 0.20f, 0.42f, 0.75f, 1f},
+                Shader.TileMode.CLAMP
+        );
+        cylinderBackPaint.setShader(bodyGrad);
+        canvas.save();
+        canvas.clipPath(clipPath);
+        canvas.drawRect(tankLeft, tankTop, tankRight, tankBottom + ellipseHeight, cylinderBackPaint);
+        cylinderBackPaint.setShader(null);
+
+        // 4. Water fill & animated dual waves
         float waterHeight = tankHeight * (levelPercent / 100f);
-        if (waterHeight > 0) {
+        if (waterHeight > 1f) {
             float waterTop = tankBottom - waterHeight;
-            // Water body
-            RectF waterRect = new RectF(tankLeft, waterTop, tankRight, tankBottom);
-            LinearGradient waterGradient = new LinearGradient(
-                0, waterTop, 0, tankBottom,
-                new int[]{WATER_TOP_COLOR, WATER_MID_COLOR, WATER_BOTTOM_COLOR},
-                null, Shader.TileMode.CLAMP
+
+            // Adaptive colors based on water level
+            int colorTop, colorMid, colorBot, colorWaveBack;
+            if (levelPercent < 15f) {
+                colorTop = 0xFFFCA5A5;
+                colorMid = 0xFFEF4444;
+                colorBot = 0xFF991B1B;
+                colorWaveBack = 0x99DC2626;
+            } else if (levelPercent < 35f) {
+                colorTop = 0xFFFDE047;
+                colorMid = 0xFFF59E0B;
+                colorBot = 0xFFB45309;
+                colorWaveBack = 0x99D97706;
+            } else {
+                colorTop = 0xFF38BDF8;
+                colorMid = 0xFF0284C7;
+                colorBot = 0xFF075985;
+                colorWaveBack = 0x990369A1;
+            }
+
+            float waveAmp = Math.min(4.5f * density, waterHeight * 0.25f);
+            if (levelPercent > 98f) waveAmp *= 0.3f;
+
+            // Back wave
+            waveBackPath.reset();
+            waveBackPath.moveTo(tankLeft, tankBottom + ellipseHeight);
+            waveBackPath.lineTo(tankLeft, waterTop);
+            int steps = 28;
+            for (int i = 0; i <= steps; i++) {
+                float x = tankLeft + (tankWidth * i / steps);
+                float y = waterTop + (float) Math.sin((i / (float) steps) * Math.PI * 2.2 - wavePhase * 0.85f) * waveAmp;
+                waveBackPath.lineTo(x, y);
+            }
+            waveBackPath.lineTo(tankRight, tankBottom + ellipseHeight);
+            waveBackPath.close();
+            waterWaveBackPaint.setColor(colorWaveBack);
+            canvas.drawPath(waveBackPath, waterWaveBackPaint);
+
+            // Front wave + main water body gradient
+            waveFrontPath.reset();
+            waveFrontPath.moveTo(tankLeft, tankBottom + ellipseHeight);
+            waveFrontPath.lineTo(tankLeft, waterTop);
+            for (int i = 0; i <= steps; i++) {
+                float x = tankLeft + (tankWidth * i / steps);
+                float y = waterTop + (float) Math.sin((i / (float) steps) * Math.PI * 2.0 + wavePhase) * waveAmp;
+                waveFrontPath.lineTo(x, y);
+            }
+            waveFrontPath.lineTo(tankRight, tankBottom + ellipseHeight);
+            waveFrontPath.close();
+
+            LinearGradient waterGrad = new LinearGradient(
+                    0, waterTop, 0, tankBottom + ellipseHeight * 0.5f,
+                    new int[]{colorTop, colorMid, colorBot},
+                    new float[]{0f, 0.45f, 1f},
+                    Shader.TileMode.CLAMP
             );
-            waterPaint.setShader(waterGradient);
-            canvas.drawRect(waterRect, waterPaint);
+            waterPaint.setShader(waterGrad);
+            canvas.drawPath(waveFrontPath, waterPaint);
             waterPaint.setShader(null);
 
-            // Water top ellipse (gives 3D effect)
-            RectF waterTopEllipse = new RectF(
-                tankLeft, waterTop - ellipseHeight / 2,
-                tankRight, waterTop + ellipseHeight / 2
+            // 3D elliptical meniscus on top of water
+            RectF waterMeniscus = new RectF(
+                    tankLeft, waterTop - ellipseHeight * 0.26f,
+                    tankRight, waterTop + ellipseHeight * 0.26f
             );
-            waterTopPaint.setColor(WATER_TOP_COLOR);
-            canvas.drawOval(waterTopEllipse, waterTopPaint);
+            waterTopPaint.setColor(colorTop);
+            waterTopPaint.setAlpha(180);
+            canvas.drawOval(waterMeniscus, waterTopPaint);
+            waterTopPaint.setAlpha(255);
 
-            // Subtle highlight on water top (specular)
-            Paint highlight = new Paint(Paint.ANTI_ALIAS_FLAG);
-            highlight.setColor(0x66FFFFFF);
-            RectF hl = new RectF(
-                tankLeft + tankWidth * 0.15f, waterTop - ellipseHeight / 4,
-                tankLeft + tankWidth * 0.55f, waterTop + ellipseHeight / 4
-            );
-            canvas.drawOval(hl, highlight);
+            // Rising micro-bubbles inside water
+            if (waterHeight > 20f * density) {
+                float[] bxFrac = {0.22f, 0.48f, 0.72f, 0.35f, 0.62f};
+                float[] bOffset = {0.0f, 0.35f, 0.65f, 0.2f, 0.8f};
+                float[] bRadius = {2.2f, 3.0f, 1.8f, 2.5f, 2.0f};
+                for (int i = 0; i < bxFrac.length; i++) {
+                    float progress = (bubblePhase + bOffset[i]) % 1f;
+                    float by = tankBottom - progress * (waterHeight - 6f * density);
+                    if (by > waterTop + 4f * density) {
+                        float bx = tankLeft + tankWidth * bxFrac[i]
+                                + (float) Math.sin(progress * Math.PI * 4 + i) * 3f * density;
+                        canvas.drawCircle(bx, by, bRadius[i] * density, bubblePaint);
+                    }
+                }
+            }
         }
 
-        // ---- Draw top ellipse (tank opening, drawn AFTER water for layering) ----
-        RectF topEllipse = new RectF(
-            tankLeft, tankTop - ellipseHeight / 2,
-            tankRight, tankTop + ellipseHeight / 2
+        // 5. Vertical glass specular highlight strip on the front-left
+        LinearGradient glassHighlight = new LinearGradient(
+                tankLeft + tankWidth * 0.10f, 0,
+                tankLeft + tankWidth * 0.28f, 0,
+                new int[]{0x00FFFFFF, 0x66FFFFFF, 0x11FFFFFF},
+                null, Shader.TileMode.CLAMP
         );
-        // Shadow ring (darker)
-        ellipsePaint.setColor(TANK_WALL_DARK);
-        canvas.drawOval(topEllipse, ellipsePaint);
-        // Inner darker hole
-        RectF innerTop = new RectF(
-            tankLeft + tankWidth * 0.04f, tankTop - ellipseHeight / 2 + ellipseHeight * 0.15f,
-            tankRight - tankWidth * 0.04f, tankTop + ellipseHeight / 2 - ellipseHeight * 0.15f
+        specularPaint.setShader(glassHighlight);
+        canvas.drawRect(
+                tankLeft + tankWidth * 0.10f, tankTop,
+                tankLeft + tankWidth * 0.28f, tankBottom + ellipseHeight,
+                specularPaint
         );
-        ellipsePaint.setColor(0xFF37474F);
-        canvas.drawOval(innerTop, ellipsePaint);
+        specularPaint.setShader(null);
 
-        // ---- Draw side walls (front face) ----
-        // Left wall
-        Path leftWall = new Path();
-        leftWall.moveTo(tankLeft, tankTop);
-        leftWall.lineTo(tankLeft - 8f, tankTop - 4f);
-        leftWall.lineTo(tankLeft - 8f, tankBottom - 4f);
-        leftWall.lineTo(tankLeft, tankBottom);
-        leftWall.close();
-        wallDarkPaint.setColor(TANK_WALL_DARK);
-        canvas.drawPath(leftWall, wallDarkPaint);
+        canvas.restore(); // end cylinder clip
 
-        // Right wall (lighter, gives 3D shading)
-        Path rightWall = new Path();
-        rightWall.moveTo(tankRight, tankTop);
-        rightWall.lineTo(tankRight + 8f, tankTop - 4f);
-        rightWall.lineTo(tankRight + 8f, tankBottom - 4f);
-        rightWall.lineTo(tankRight, tankBottom);
-        rightWall.close();
-        wallPaint.setColor(TANK_WALL_COLOR);
-        canvas.drawPath(rightWall, wallPaint);
+        // 6. Crisp outer glass/steel wall strokes
+        canvas.drawLine(tankLeft, tankTop, tankLeft, tankBottom, rimStrokePaint);
+        canvas.drawLine(tankRight, tankTop, tankRight, tankBottom, rimStrokePaint);
 
-        // ---- Draw level markings (every 25%) ----
-        Paint markPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        markPaint.setColor(0xFF607D8B);
-        markPaint.setTextSize(20f);
-        markPaint.setTextAlign(Paint.Align.LEFT);
+        // 7. Top metallic collar & opening
+        RectF topOuter = new RectF(
+                tankLeft - 3f * density, tankTop - ellipseHeight / 2f,
+                tankRight + 3f * density, tankTop + ellipseHeight / 2f
+        );
+        rimPaint.setShader(flangeGrad);
+        canvas.drawOval(topOuter, rimPaint);
+        rimPaint.setShader(null);
+        canvas.drawOval(topOuter, rimStrokePaint);
 
+        RectF topInner = new RectF(
+                tankLeft + tankWidth * 0.05f, tankTop - ellipseHeight * 0.35f,
+                tankRight - tankWidth * 0.05f, tankTop + ellipseHeight * 0.35f
+        );
+        rimPaint.setColor(0xFF1E293B);
+        canvas.drawOval(topInner, rimPaint);
+
+        // 8. Scale markings on the right (0%, 25%, 50%, 75%, 100%)
         for (int i = 0; i <= 4; i++) {
             float y = tankBottom - (tankHeight * i / 4f);
-            // Tick mark
-            Paint tickPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            tickPaint.setColor(0xFF90A4AE);
-            tickPaint.setStrokeWidth(2f);
-            canvas.drawLine(tankRight + 10f, y, tankRight + 18f, y, tickPaint);
-            // Label
+            canvas.drawLine(tankRight + 5f * density, y, tankRight + 11f * density, y, tickPaint);
             String label = (i * 25) + "%";
-            canvas.drawText(label, tankRight + 22f, y + 6f, markPaint);
+            canvas.drawText(label, tankRight + 14f * density, y + 3.5f * density, markPaint);
         }
 
-        // ---- Animate if level still changing ----
-        if (Math.abs(levelPercent - targetPercent) > 0.1f) {
-            invalidate();
-        }
+        // Continuous smooth animation for waves & bubbles
+        postInvalidateOnAnimation();
     }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int desiredW = 220;
-        int desiredH = 300;
+        int desiredW = (int) (180 * density);
+        int desiredH = (int) (260 * density);
         int w = resolveSize(desiredW, widthMeasureSpec);
         int h = resolveSize(desiredH, heightMeasureSpec);
         setMeasuredDimension(w, h);
