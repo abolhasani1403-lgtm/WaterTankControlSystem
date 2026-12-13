@@ -69,6 +69,9 @@ public class MainActivity extends AppCompatActivity {
             } else if (id == R.id.nav_alarms) {
                 loadFragment(new AlarmsFragment());
                 return true;
+            } else if (id == R.id.nav_smart_ai) {
+                loadFragment(new SmartAiFragment());
+                return true;
             }
             return false;
         });

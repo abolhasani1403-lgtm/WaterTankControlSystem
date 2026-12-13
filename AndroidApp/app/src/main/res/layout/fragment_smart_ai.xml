@@ -1,0 +1,249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/bg_main"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="@dimen/spacing_l">
+
+        <!-- Current Smart Strategy Status -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.WaterTank.CardView.Status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/spacing_m">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/TextAppearance.WaterTank.SectionHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="وضعیت استراتژی هوشمند ۲۴ ساعته"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <TextView
+                    android:id="@+id/tvSmartPhase"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_status_tile"
+                    android:padding="10dp"
+                    android:text="فاز فعلی: عادی"
+                    android:textColor="@color/brand_primary"
+                    android:textStyle="bold"
+                    android:textSize="13sp"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <TextView
+                    android:id="@+id/tvSmartThresholds"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="حد پایین پویا: 35%  |  هدف پر شدن: 85%  |  مصرف: 8%/ساعت"
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:layout_marginBottom="@dimen/spacing_xs" />
+
+                <CheckBox
+                    android:id="@+id/cbAiEnabled"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="مدیریت هوشمند خودکار آستانه‌های پمپ فعال باشد" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- 24h Demo Simulator Control -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.WaterTank.CardView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/spacing_m">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/TextAppearance.WaterTank.SectionHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="تست ساعت شبانه‌روز در حالت دمو"
+                    android:layout_marginBottom="@dimen/spacing_xs" />
+
+                <CheckBox
+                    android:id="@+id/cbUseSimHour"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="استفاده از ساعت شبیه‌ساز زیر در حالت دمو" />
+
+                <TextView
+                    android:id="@+id/tvSimHourLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ساعت شبیه‌سازی: 13:00"
+                    android:textColor="@color/brand_primary"
+                    android:textStyle="bold"
+                    android:textSize="14sp"
+                    android:layout_marginTop="@dimen/spacing_xs" />
+
+                <SeekBar
+                    android:id="@+id/seekSimHour"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="23"
+                    android:progress="13"
+                    android:layout_marginTop="@dimen/spacing_xs" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- Water & Power Outage + Holiday Card -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.WaterTank.CardView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/spacing_m">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/TextAppearance.WaterTank.SectionHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="زمان‌بندی قطعی آب، برق و روز مصرف"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <CheckBox
+                    android:id="@+id/cbIsHoliday"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="امروز جمعه یا تعطیل رسمی است (افزایش ضریب مصرف)"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="ساعات قطعی احتمالی آب (مثال: 16-21)"
+                    android:layout_marginBottom="@dimen/spacing_s">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etWaterCutHours"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="16-21" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="ساعات یا متن پیامک قطعی برق (مثال: 14-16)">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etPowerCutHours"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="14-16" />
+                </com.google.android.material.textfield.TextInputLayout>
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <!-- GapGPT API Card -->
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.WaterTank.CardView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/spacing_m">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/TextAppearance.WaterTank.SectionHeader"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="اتصال به هوش مصنوعی گپ‌جی‌پی‌تی (GapGPT)"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="کلید API گپ‌جی‌پی‌تی (Bearer Key)"
+                    app:endIconMode="password_toggle"
+                    android:layout_marginBottom="@dimen/spacing_s">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etApiKey"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="textPassword" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="مدل هوش مصنوعی (مثال: gpt-4o-mini)"
+                    android:layout_marginBottom="@dimen/spacing_s">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etApiModel"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="gpt-4o-mini" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="آدرس API (پیش‌فرض GapGPT)"
+                    android:layout_marginBottom="@dimen/spacing_m">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etApiUrl"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="https://api.gapgpt.app/v1/chat/completions" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRunAiAnalyze"
+                    style="@style/Widget.WaterTank.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="ذخیره و بهینه‌سازی برنامه با هوش مصنوعی"
+                    android:backgroundTint="@color/brand_primary" />
+
+                <TextView
+                    android:id="@+id/tvAiSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_s"
+                    android:background="@drawable/bg_status_tile"
+                    android:padding="10dp"
+                    android:text="خلاصه تحلیل هوش مصنوعی اینجا نمایش داده می‌شود."
+                    android:textColor="@color/text_secondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+    </LinearLayout>
+</ScrollView>

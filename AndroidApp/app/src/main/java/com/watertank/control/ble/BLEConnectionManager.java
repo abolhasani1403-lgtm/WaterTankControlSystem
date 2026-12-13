@@ -11,6 +11,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import com.watertank.control.ai.SmartScheduleManager;
 import com.watertank.control.model.AlarmEvent;
 import com.watertank.control.model.AppSettings;
 import com.watertank.control.model.Diagnostics;
@@ -138,13 +139,32 @@ public class BLEConnectionManager implements BLEManager.Listener {
     private void emitDemoTick() {
         if (!demoMode) return;
         AppSettings settings = new SettingsStorage(appContext).load();
-        int lowThresh = Math.max(5, Math.min(90, settings.lowLevelPct));
-        int highThresh = Math.max(lowThresh + 5, Math.min(100, settings.highLevelPct));
+        SmartScheduleManager smartMgr = SmartScheduleManager.getInstance(appContext);
+        int activeHour = smartMgr.getActiveHour();
+        boolean aiOn = smartMgr.isAiEnabled();
+        boolean powerCut = aiOn && smartMgr.isPowerCutAt(activeHour);
+        boolean waterCut = aiOn && smartMgr.isWaterCutAt(activeHour);
 
-        if (demoPumpOn && demoAlarms == 0) {
-            demoLevelPct += 2.2f;
+        int lowThresh = aiOn
+                ? smartMgr.getMinPctForHour(activeHour)
+                : Math.max(5, Math.min(90, settings.lowLevelPct));
+        int highThresh = aiOn
+                ? smartMgr.getTargetPctForHour(activeHour)
+                : Math.max(lowThresh + 5, Math.min(100, settings.highLevelPct));
+
+        float drainRate = aiOn ? Math.max(0.4f, smartMgr.getConsumptionPctForHour(activeHour) / 8.0f) : 1.0f;
+        boolean flowOkNow = !waterCut;
+
+        if (powerCut) {
+            demoPumpOn = false;
+        } else if (demoPumpOn && demoAlarms == 0) {
+            if (flowOkNow) {
+                demoLevelPct += 2.2f;
+            } else {
+                demoLevelPct -= drainRate;
+            }
         } else {
-            demoLevelPct -= 1.0f;
+            demoLevelPct -= drainRate;
         }
         if (demoLevelPct > 100f) demoLevelPct = 100f;
         if (demoLevelPct < 0f) demoLevelPct = 0f;
@@ -218,8 +238,8 @@ public class BLEConnectionManager implements BLEManager.Listener {
         t.sensorMode = settings.sensorMode;
 
         t.pumpState = demoPumpOn;
-        t.flowDetected = demoPumpOn;
-        t.flowRateMlMin = demoPumpOn ? 18500 : 0;
+        t.flowDetected = demoPumpOn && flowOkNow;
+        t.flowRateMlMin = (demoPumpOn && flowOkNow) ? 18500 : 0;
         t.pumpMinutes = demoTickCount / 60;
         t.remoteAlarms = demoAlarms;
         t.remoteWdResets = 0;

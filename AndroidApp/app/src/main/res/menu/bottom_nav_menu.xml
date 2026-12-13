@@ -16,4 +16,8 @@
         android:id="@+id/nav_alarms"
         android:icon="@drawable/ic_alarms"
         android:title="@string/nav_alarms" />
+    <item
+        android:id="@+id/nav_smart_ai"
+        android:icon="@drawable/ic_smart_ai"
+        android:title="هوشمند" />
 </menu>
