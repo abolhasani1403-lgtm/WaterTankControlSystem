@@ -88,7 +88,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnSyncToEsp32"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    style="@style/Widget.WaterTank.Button.Outlined"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="@dimen/spacing_s"
@@ -142,7 +142,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnToggleSpecialDay"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    style="@style/Widget.WaterTank.Button.Outlined"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="علامت‌گذاری به‌عنوان روز خاص (مصرف بالا)"
@@ -327,7 +327,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="ذخیره و بهینه‌سازی برنامه با هوش مصنوعی"
-                    android:backgroundTint="@color/brand_primary" />
+                    android:backgroundTint="@color/btn_primary_bg" />
 
                 <TextView
                     android:id="@+id/tvAiSummary"

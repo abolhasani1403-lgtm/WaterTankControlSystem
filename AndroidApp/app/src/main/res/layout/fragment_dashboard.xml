@@ -431,7 +431,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="اتصال به دستگاه"
-                        android:backgroundTint="@color/brand_primary"
+                        android:backgroundTint="@color/btn_primary_bg"
                         android:layout_marginEnd="@dimen/spacing_xs" />
 
                     <com.google.android.material.button.MaterialButton
@@ -863,7 +863,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/action_pump_on"
-                        android:backgroundTint="@color/status_ok"
+                        android:backgroundTint="@color/btn_ok_bg"
                         android:layout_marginEnd="@dimen/spacing_xs" />
 
                     <com.google.android.material.button.MaterialButton
@@ -873,7 +873,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/action_pump_off"
-                        android:backgroundTint="@color/status_error"
+                        android:backgroundTint="@color/btn_error_bg"
                         android:layout_marginStart="@dimen/spacing_xs" />
                 </LinearLayout>
 
@@ -898,7 +898,7 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:text="@string/action_emergency_off"
-                        android:backgroundTint="@color/status_warning"
+                        android:backgroundTint="@color/btn_warning_bg"
                         android:layout_marginStart="@dimen/spacing_xs" />
                 </LinearLayout>
             </LinearLayout>
