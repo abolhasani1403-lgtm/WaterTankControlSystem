@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="spacing_xs">4dp</dimen>
+    <dimen name="spacing_s">8dp</dimen>
+    <dimen name="spacing_m">12dp</dimen>
+    <dimen name="spacing_l">16dp</dimen>
+    <dimen name="spacing_xl">24dp</dimen>
+    <dimen name="spacing_xxl">32dp</dimen>
+
+    <dimen name="text_small">12sp</dimen>
+    <dimen name="text_body">14sp</dimen>
+    <dimen name="text_title">16sp</dimen>
+    <dimen name="text_large">20sp</dimen>
+    <dimen name="text_huge">28sp</dimen>
+    <dimen name="text_mega">48sp</dimen>
+
+    <dimen name="card_corner">12dp</dimen>
+    <dimen name="card_corner_large">16dp</dimen>
+    <dimen name="card_elevation">2dp</dimen>
+
+    <dimen name="tank_width">200dp</dimen>
+    <dimen name="tank_height">280dp</dimen>
+    <dimen name="icon_size">24dp</dimen>
+    <dimen name="icon_size_large">48dp</dimen>
+</resources>

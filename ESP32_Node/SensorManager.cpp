@@ -1,0 +1,271 @@
+/**
+ * @file SensorManager.cpp
+ * @brief Implementation of SensorManager
+ * @author Ehsan Abolhasani (احسان ابوالحسنی)
+ */
+
+#include "SensorManager.h"
+
+SensorManager::SensorManager()
+  : _ultrasonicMm(0)
+  , _levelMm(0)
+  , _levelPct(255)
+  , _usValid(false)
+  , _floatLowState(false)
+  , _floatHighState(false)
+  , _floatLowValid(false)
+  , _floatHighValid(false)
+  , _mismatch(false)
+  , _sensorFailFlags(0)
+  , _rawFloatLow(false)
+  , _rawFloatHigh(false)
+  , _lastFloatLowChange(0)
+  , _lastFloatHighChange(0)
+  , _mode(static_cast<SensorMode>(DEFAULT_SENSOR_MODE))
+  , _tankHeightMm(DEFAULT_TANK_HEIGHT_MM)
+  , _tankDiameterMm(DEFAULT_TANK_DIAMETER_MM)
+  , _sensorOffsetMm(DEFAULT_SENSOR_OFFSET_MM)
+  , _fullDistMm(DEFAULT_FULL_DISTANCE_MM)
+  , _offsetMm(0)
+  , _calibration(1.0f)
+  , _lastSampleMs(0)
+  , _lastValidUsMs(0)
+  , _lastValidFloatMs(0)
+  , _totalUsReadings(0)
+  , _failedUsReadings(0)
+{
+}
+
+void SensorManager::begin() {
+  pinMode(PIN_US_TRIG, OUTPUT);
+  pinMode(PIN_US_ECHO, INPUT);
+  digitalWrite(PIN_US_TRIG, LOW);
+
+  pinMode(PIN_FLOAT_LOW, INPUT_PULLUP);
+  pinMode(PIN_FLOAT_HIGH, INPUT_PULLUP);
+
+  _rawFloatLow  = (digitalRead(PIN_FLOAT_LOW)  == (FLOAT_ACTIVE_LOW ? LOW : HIGH));
+  _rawFloatHigh = (digitalRead(PIN_FLOAT_HIGH) == (FLOAT_ACTIVE_LOW ? LOW : HIGH));
+  _floatLowState  = _rawFloatLow;
+  _floatHighState = _rawFloatHigh;
+  _floatLowValid  = true;
+  _floatHighValid = true;
+  _lastFloatLowChange  = millis();
+  _lastFloatHighChange = millis();
+  _lastValidFloatMs    = millis();
+
+  DBG_PRINTLN("[Sensor] Initialized");
+  DBG_PRINTF("[Sensor] Mode=%u TankH=%umm Dia=%umm\n",
+             static_cast<uint8_t>(_mode), _tankHeightMm, _tankDiameterMm);
+}
+
+void SensorManager::update() {
+  uint32_t now = millis();
+  if (now - _lastSampleMs < SENSOR_SAMPLE_MS) return;
+  _lastSampleMs = now;
+
+  // Always read floats (cheap, used as fail-safe in hybrid)
+  readFloats();
+
+  // Read ultrasonic only when mode requires it
+  if (_mode == SENSOR_MODE_ULTRASONIC || _mode == SENSOR_MODE_HYBRID) {
+    uint16_t dist = readUltrasonic();
+    _totalUsReadings++;
+    if (dist >= US_MIN_DISTANCE_MM && dist <= US_MAX_DISTANCE_MM) {
+      _ultrasonicMm = dist;
+      _usValid = true;
+      _lastValidUsMs = now;
+    } else {
+      _failedUsReadings++;
+      if (now - _lastValidUsMs > SENSOR_INVALID_TIMEOUT) {
+        _usValid = false;
+        _sensorFailFlags |= ALARM_ULTRASONIC_BAD;
+      }
+    }
+  } else {
+    _usValid = false;
+    _ultrasonicMm = 0;
+  }
+
+  // In float-only mode, ultrasonic is not used
+  if (_mode == SENSOR_MODE_FLOAT) {
+    _usValid = false;
+  }
+
+  // Validate float health (we always have them connected in hybrid/float modes)
+  if (_mode == SENSOR_MODE_FLOAT || _mode == SENSOR_MODE_HYBRID) {
+    if (now - _lastValidFloatMs > SENSOR_INVALID_TIMEOUT && !_floatLowValid) {
+      _sensorFailFlags |= ALARM_FLOAT_FAULT;
+    }
+  }
+
+  computeLevel();
+
+  if (_mode == SENSOR_MODE_HYBRID) {
+    crossCheck();
+  } else {
+    _mismatch = false;
+  }
+}
+
+uint16_t SensorManager::readUltrasonic() {
+  // Clean trigger pulse (low for 5us, high for 10us, then low)
+  digitalWrite(PIN_US_TRIG, LOW);
+  delayMicroseconds(5);
+  digitalWrite(PIN_US_TRIG, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(PIN_US_TRIG, LOW);
+
+  // Read echo with timeout
+  uint32_t duration = pulseIn(PIN_US_ECHO, HIGH, US_TIMEOUT_US);
+  if (duration == 0) return 0;
+
+  // Convert to mm: distance = duration(us) * 0.343 mm/us / 2
+  // = duration * 0.1715
+  uint32_t mm = (duration * 343u) / 2000u;
+  if (mm > US_MAX_DISTANCE_MM) return 0;
+  return static_cast<uint16_t>(mm);
+}
+
+void SensorManager::readFloats() {
+  uint32_t now = millis();
+
+  bool rawLow  = (digitalRead(PIN_FLOAT_LOW)  == (FLOAT_ACTIVE_LOW ? LOW : HIGH));
+  bool rawHigh = (digitalRead(PIN_FLOAT_HIGH) == (FLOAT_ACTIVE_LOW ? LOW : HIGH));
+
+  if (rawLow != _rawFloatLow) {
+    _rawFloatLow = rawLow;
+    _lastFloatLowChange = now;
+  }
+  if (rawHigh != _rawFloatHigh) {
+    _rawFloatHigh = rawHigh;
+    _lastFloatHighChange = now;
+  }
+
+  // Apply debounce
+  if (now - _lastFloatLowChange  >= FLOAT_DEBOUNCE_MS) _floatLowState  = _rawFloatLow;
+  if (now - _lastFloatHighChange >= FLOAT_DEBOUNCE_MS) _floatHighState = _rawFloatHigh;
+
+  _lastValidFloatMs = now;
+  _floatLowValid  = true;
+  _floatHighValid = true;
+}
+
+void SensorManager::computeLevel() {
+  // Compute water level (mm) and percentage
+  // Level = (sensor_to_empty - current_distance) where sensor_to_empty = tankHeight + sensorOffset
+  uint16_t sensorToEmptyMm = _tankHeightMm + _sensorOffsetMm;
+
+  uint16_t levelMm = 0;
+  uint8_t  pct = 255;
+
+  switch (_mode) {
+    case SENSOR_MODE_ULTRASONIC: {
+      if (_usValid) {
+        int32_t lv = static_cast<int32_t>(sensorToEmptyMm)
+                   - static_cast<int32_t>(_ultrasonicMm)
+                   + static_cast<int32_t>(_offsetMm);
+        lv = static_cast<int32_t>(lv * _calibration);
+        if (lv < 0) lv = 0;
+        if (lv > _tankHeightMm) lv = _tankHeightMm;
+        levelMm = static_cast<uint16_t>(lv);
+        pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / _tankHeightMm);
+      }
+      break;
+    }
+
+    case SENSOR_MODE_FLOAT: {
+      // Floats only give discrete levels
+      if (_floatHighState) {
+        levelMm = _tankHeightMm;
+        pct = 100;
+      } else if (_floatLowState) {
+        // Low float active, level is somewhere above low threshold
+        // Approximate as ~50% as a safe placeholder (real value unknown)
+        levelMm = _tankHeightMm / 2;
+        pct = 50;
+      } else {
+        levelMm = 0;
+        pct = 0;
+      }
+      break;
+    }
+
+    case SENSOR_MODE_HYBRID: {
+      if (_usValid) {
+        int32_t lv = static_cast<int32_t>(sensorToEmptyMm)
+                   - static_cast<int32_t>(_ultrasonicMm)
+                   + static_cast<int32_t>(_offsetMm);
+        lv = static_cast<int32_t>(lv * _calibration);
+        if (lv < 0) lv = 0;
+        if (lv > _tankHeightMm) lv = _tankHeightMm;
+        levelMm = static_cast<uint16_t>(lv);
+        pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / _tankHeightMm);
+      } else if (_floatHighState) {
+        levelMm = _tankHeightMm;
+        pct = 100;
+      } else if (_floatLowState) {
+        levelMm = _tankHeightMm / 2;
+        pct = 50;
+      } else {
+        levelMm = 0;
+        pct = 0;
+      }
+      break;
+    }
+  }
+
+  _levelMm = levelMm;
+  _levelPct = pct;
+}
+
+void SensorManager::crossCheck() {
+  // In hybrid mode, cross-validate ultrasonic with floats
+  if (!_usValid) {
+    _mismatch = false;
+    return;
+  }
+
+  // Determine float-implied level ranges
+  // Low float active -> level >= LOW_THRESHOLD (say 25% of tank)
+  // High float active -> level >= HIGH_THRESHOLD (say 75% of tank)
+  const uint16_t lowThresholdMm  = _tankHeightMm / 4;
+  const uint16_t highThresholdMm = (_tankHeightMm * 3) / 4;
+
+  bool mismatch = false;
+
+  if (_floatLowState && _levelMm < lowThresholdMm - MISMATCH_TOLERANCE_MM) {
+    // Float says level is high but ultrasonic says low
+    mismatch = true;
+  }
+  if (!_floatLowState && _levelMm > lowThresholdMm + MISMATCH_TOLERANCE_MM) {
+    // Float says level is low but ultrasonic says high
+    mismatch = true;
+  }
+  if (_floatHighState && _levelMm < highThresholdMm - MISMATCH_TOLERANCE_MM) {
+    mismatch = true;
+  }
+  if (!_floatHighState && _levelMm > highThresholdMm + MISMATCH_TOLERANCE_MM) {
+    mismatch = true;
+  }
+
+  _mismatch = mismatch;
+  if (mismatch) {
+    _sensorFailFlags |= ALARM_MISMATCH;
+  }
+}
+
+void SensorManager::setTankParams(uint16_t heightMm, uint16_t diameterMm,
+                                  uint16_t sensorOffsetMm, uint16_t fullDistMm,
+                                  int16_t offsetMm, float calibration) {
+  if (heightMm > 0) _tankHeightMm = heightMm;
+  if (diameterMm > 0) _tankDiameterMm = diameterMm;
+  _sensorOffsetMm = sensorOffsetMm;
+  _fullDistMm     = fullDistMm;
+  _offsetMm       = offsetMm;
+  if (calibration > 0.1f && calibration < 10.0f) {
+    _calibration = calibration;
+  }
+  DBG_PRINTF("[Sensor] Params updated: H=%umm D=%umm Offset=%umm Cal=%.2f\n",
+             _tankHeightMm, _tankDiameterMm, _sensorOffsetMm, _calibration);
+}

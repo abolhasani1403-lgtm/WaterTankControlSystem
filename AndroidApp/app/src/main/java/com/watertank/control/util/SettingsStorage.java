@@ -1,0 +1,68 @@
+package com.watertank.control.util;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import com.watertank.control.model.AppSettings;
+
+/**
+ * Loads/saves settings to SharedPreferences.
+ * NOTE: Settings are NOT stored on the ESP32 (no EEPROM). They are
+ * stored locally on the phone and pushed to the ESP32 on connect.
+ *
+ * Author: Ehsan Abolhasani (احسان ابوالحسنی)
+ */
+public class SettingsStorage {
+
+    private final SharedPreferences prefs;
+
+    public SettingsStorage(Context ctx) {
+        prefs = ctx.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    public AppSettings load() {
+        AppSettings s = new AppSettings();
+        s.sensorMode        = prefs.getInt(Constants.PREF_SENSOR_MODE, Constants.DEFAULT_SENSOR_MODE);
+        s.tankHeightMm      = prefs.getInt(Constants.PREF_TANK_HEIGHT, Constants.DEFAULT_TANK_HEIGHT);
+        s.tankDiameterMm    = prefs.getInt(Constants.PREF_TANK_DIAMETER, Constants.DEFAULT_TANK_DIAMETER);
+        s.sensorOffsetMm    = prefs.getInt(Constants.PREF_SENSOR_OFFSET, Constants.DEFAULT_SENSOR_OFFSET);
+        s.fullDistMm        = prefs.getInt(Constants.PREF_FULL_DIST, Constants.DEFAULT_FULL_DIST);
+        s.offsetMm          = prefs.getInt(Constants.PREF_OFFSET, Constants.DEFAULT_OFFSET);
+        s.calibration       = prefs.getFloat(Constants.PREF_CALIBRATION, Constants.DEFAULT_CALIBRATION);
+        s.lowLevelPct       = prefs.getInt(Constants.PREF_LOW_LEVEL, Constants.DEFAULT_LOW_LEVEL);
+        s.highLevelPct      = prefs.getInt(Constants.PREF_HIGH_LEVEL, Constants.DEFAULT_HIGH_LEVEL);
+        s.flowCheckSec      = prefs.getInt(Constants.PREF_FLOW_CHECK, Constants.DEFAULT_FLOW_CHECK);
+        s.pumpRetryMin      = prefs.getInt(Constants.PREF_RETRY_MIN, Constants.DEFAULT_RETRY_MIN);
+        s.nrfTimeoutMs      = prefs.getInt(Constants.PREF_NRF_TIMEOUT, Constants.DEFAULT_NRF_TIMEOUT);
+        s.pumpActiveHigh    = prefs.getBoolean(Constants.PREF_PUMP_ACTIVE_HIGH, Constants.DEFAULT_PUMP_ACTIVE_HIGH);
+        s.flowPulsePerLiter = prefs.getInt(Constants.PREF_FLOW_PULSE, Constants.DEFAULT_FLOW_PULSE);
+        s.enableWatchdog    = prefs.getBoolean(Constants.PREF_ENABLE_WATCHDOG, Constants.DEFAULT_ENABLE_WATCHDOG);
+        s.nrfChannel        = prefs.getInt(Constants.PREF_NRF_CHANNEL, Constants.DEFAULT_NRF_CHANNEL);
+        s.requireBothAgree  = prefs.getBoolean(Constants.PREF_REQUIRE_BOTH, Constants.DEFAULT_REQUIRE_BOTH);
+        s.autoControlEnabled= prefs.getBoolean(Constants.PREF_AUTO_CONTROL, Constants.DEFAULT_AUTO_CONTROL);
+        return s;
+    }
+
+    public void save(AppSettings s) {
+        SharedPreferences.Editor e = prefs.edit();
+        e.putInt(Constants.PREF_SENSOR_MODE, s.sensorMode);
+        e.putInt(Constants.PREF_TANK_HEIGHT, s.tankHeightMm);
+        e.putInt(Constants.PREF_TANK_DIAMETER, s.tankDiameterMm);
+        e.putInt(Constants.PREF_SENSOR_OFFSET, s.sensorOffsetMm);
+        e.putInt(Constants.PREF_FULL_DIST, s.fullDistMm);
+        e.putInt(Constants.PREF_OFFSET, s.offsetMm);
+        e.putFloat(Constants.PREF_CALIBRATION, s.calibration);
+        e.putInt(Constants.PREF_LOW_LEVEL, s.lowLevelPct);
+        e.putInt(Constants.PREF_HIGH_LEVEL, s.highLevelPct);
+        e.putInt(Constants.PREF_FLOW_CHECK, s.flowCheckSec);
+        e.putInt(Constants.PREF_RETRY_MIN, s.pumpRetryMin);
+        e.putInt(Constants.PREF_NRF_TIMEOUT, s.nrfTimeoutMs);
+        e.putBoolean(Constants.PREF_PUMP_ACTIVE_HIGH, s.pumpActiveHigh);
+        e.putInt(Constants.PREF_FLOW_PULSE, s.flowPulsePerLiter);
+        e.putBoolean(Constants.PREF_ENABLE_WATCHDOG, s.enableWatchdog);
+        e.putInt(Constants.PREF_NRF_CHANNEL, s.nrfChannel);
+        e.putBoolean(Constants.PREF_REQUIRE_BOTH, s.requireBothAgree);
+        e.putBoolean(Constants.PREF_AUTO_CONTROL, s.autoControlEnabled);
+        e.apply();
+    }
+}

@@ -1,0 +1,699 @@
+/**
+ * @file SystemManager.cpp
+ * @brief Implementation of SystemManager
+ * @author Ehsan Abolhasani (احسان ابوالحسنی)
+ */
+
+#include "SystemManager.h"
+#include "SimpleJson.h"
+
+SystemManager::SystemManager()
+  : _state(SystemState::BOOTING)
+  , _bleState(ConnectionState::DISCONNECTED)
+  , _nrfState(ConnectionState::DISCONNECTED)
+  , _hasRemoteStatus(false)
+  , _lastTelemetryMs(0)
+  , _lastStatusMs(0)
+  , _lastHeartbeatMs(0)
+  , _lastSensorForwardMs(0)
+  , _bootCount(1)
+  , _wdtReset(false)
+  , _autoPumpState(false)
+  , _lastAutoCheckMs(0)
+{
+  memset(&_remoteStatus, 0, sizeof(_remoteStatus));
+  memset(&_lastSensorData, 0, sizeof(_lastSensorData));
+}
+
+void SystemManager::begin() {
+  // Serial debug
+#if DEBUG_ENABLED
+  Serial.begin(DEBUG_SERIAL_BAUD);
+  delay(100);
+  DBG_PRINTLN("\n========== Water Tank Control System ==========");
+  DBG_PRINTF("Firmware: v%s  Author: %s\n", FW_VERSION_STRING, FW_AUTHOR);
+#endif
+
+  // CRITICAL: Disable the Arduino Core's default loop task watchdog.
+  // In ESP32 Arduino Core 3.x, the loopTask is subscribed to the Task Watchdog
+  // (TG1WDT) by default with a ~5 second timeout. BLE initialization takes
+  // longer than this, causing TG1WDT_SYS_RST reset loops.
+  // We disable it here and configure our own watchdog after init is complete.
+  disableLoopWDT();
+  DBG_PRINTLN("[SYS] Disabled Arduino loop WDT");
+
+  detectResetCause();
+
+  // Initialize sub-systems with yield() between each to feed any remaining watchdogs
+  DBG_PRINTLN("[SYS] Initializing sensors...");
+  yield();
+  _sensors.begin();
+  yield();
+
+  DBG_PRINTLN("[SYS] Initializing NRF24L01...");
+  yield();
+  bool nrfOk = _nrf.begin();
+  if (!nrfOk) {
+    DBG_PRINTLN("[SYS] NRF init failed! (continuing without NRF)");
+    _nrfState = ConnectionState::ERROR;
+  } else {
+    DBG_PRINTLN("[SYS] NRF OK");
+    _nrfState = ConnectionState::CONNECTING;
+  }
+  yield();
+
+  DBG_PRINTLN("[SYS] Initializing BLE (this may take 3-5 seconds)...");
+  yield();
+  _ble.begin();
+  yield();
+  _bleState = ConnectionState::CONNECTING;
+  DBG_PRINTLN("[SYS] BLE advertising started");
+  yield();
+
+  // Apply defaults to sub-managers
+  applySettings();
+  yield();
+
+  // NOW start our own watchdog - after all initialization is complete.
+  // We use a longer timeout (15 seconds) to be safe.
+  DBG_PRINTLN("[SYS] Starting application watchdog...");
+  configureWatchdog();
+
+  _state = SystemState::WAITING_FOR_APP;
+  DBG_PRINTLN("[SYS] Boot complete - waiting for app to connect");
+}
+
+void SystemManager::detectResetCause() {
+  esp_reset_reason_t r = esp_reset_reason();
+  switch (r) {
+    case ESP_RST_POWERON:   _resetReason = "POWERON";   break;
+    case ESP_RST_EXT:       _resetReason = "EXT_RESET"; break;
+    case ESP_RST_SW:        _resetReason = "SW_RESET";  break;
+    case ESP_RST_PANIC:     _resetReason = "PANIC";     break;
+    case ESP_RST_INT_WDT:   _resetReason = "INT_WDT"; _wdtReset = true; break;
+    case ESP_RST_TASK_WDT:  _resetReason = "TASK_WDT"; _wdtReset = true; break;
+    case ESP_RST_WDT:       _resetReason = "WDT"; _wdtReset = true; break;
+    case ESP_RST_DEEPSLEEP: _resetReason = "DEEPSLEEP"; break;
+    case ESP_RST_BROWNOUT:  _resetReason = "BROWNOUT";  break;
+    default:                _resetReason = "UNKNOWN";   break;
+  }
+  DBG_PRINTF("[SYS] Reset reason: %s (wdt=%u)\n", _resetReason.c_str(), _wdtReset ? 1 : 0);
+}
+
+void SystemManager::configureWatchdog() {
+  // Initialize ESP task watchdog.
+  // NOTE: We already called disableLoopWDT() at the start of begin(),
+  // so the Arduino core's default watchdog is disabled.
+  // Here we reconfigure with our own timeout and subscribe our task.
+#if BLE_CORE_V3
+  // Core 3.x / ESP-IDF 5.x: use config struct
+  esp_task_wdt_config_t wdtConfig;
+  wdtConfig.timeout_ms     = WATCHDOG_TIMEOUT_MS;
+  wdtConfig.idle_core_mask = 0x00;  // Don't subscribe idle tasks (we feed manually)
+  wdtConfig.trigger_panic  = true;
+  // If already initialized, reconfigure; otherwise init
+  esp_err_t ret = esp_task_wdt_init(&wdtConfig);
+  if (ret == ESP_ERR_INVALID_STATE) {
+    // Already initialized - reconfigure
+    ret = esp_task_wdt_reconfigure(&wdtConfig);
+  }
+#else
+  // Core 2.x / ESP-IDF 4.x: use simple init
+  esp_task_wdt_init(WATCHDOG_TIMEOUT_MS, true);
+#endif
+  // Subscribe the current task (loopTask) to the watchdog
+  esp_task_wdt_add(NULL);
+  DBG_PRINTF("[SYS] Watchdog: %ums timeout, panic on timeout\n", WATCHDOG_TIMEOUT_MS);
+}
+
+void SystemManager::feedWatchdog() {
+  esp_task_wdt_reset();
+}
+
+void SystemManager::applySettings() {
+  _sensors.setSensorMode(_settings.sensorMode);
+  _sensors.setTankParams(_settings.tankHeightMm, _settings.tankDiameterMm,
+                         _settings.sensorOffsetMm, _settings.fullDistMm,
+                         _settings.offsetMm, _settings.calibration);
+  _safety.setSensorMode(_settings.sensorMode);
+  _safety.setRequireBothAgree(_settings.requireBothAgree);
+  _safety.setThresholds(_settings.lowLevelPct, _settings.highLevelPct);
+
+  if (_settings.nrfChannel != NRF_CHANNEL) {
+    _nrf.setChannel(_settings.nrfChannel);
+  }
+}
+
+void SystemManager::update() {
+  feedWatchdog();
+
+  // Always update BLE (so we can receive commands even if NRF is down)
+  _ble.update();
+
+  // Update BLE connection state
+  _bleState = _ble.isConnected() ? ConnectionState::CONNECTED
+                                 : ConnectionState::DISCONNECTED;
+
+  // Handle incoming JSON from app (works in all states)
+  String json;
+  if (_ble.getIncomingJson(json)) {
+    handleAppJson(json);
+  }
+
+  // ========================================================================
+  //  STATE MACHINE: Sequential connection logic
+  //  1) WAITING_FOR_APP - ESP32 booted, waiting for app to connect
+  //  2) APP_CONNECTED   - App connected, now checking NRF link
+  //  3) NRF_CHECKING    - Verifying NRF communication with Arduino
+  //  4) SYSTEM_READY    - All systems go, full operation
+  //  5) ALARM/FAULT     - System in alarm state
+  // ========================================================================
+
+  uint32_t now = millis();
+
+  switch (_state) {
+
+    case SystemState::BOOTING: {
+      // Transition immediately to WAITING_FOR_APP after boot
+      _state = SystemState::WAITING_FOR_APP;
+      DBG_PRINTLN("[SYS] State: WAITING_FOR_APP");
+      break;
+    }
+
+    case SystemState::WAITING_FOR_APP: {
+      // ESP32 is running, BLE is advertising, but no app connected yet.
+      // We DON'T touch NRF or pump in this state - safety first!
+      // Only feed watchdog and wait for app connection.
+      if (_ble.isConnected()) {
+        _state = SystemState::APP_CONNECTED;
+        DBG_PRINTLN("[SYS] State: APP_CONNECTED - app connected, checking NRF...");
+        // Send a status update to app
+        sendStatus();
+      }
+      break;
+    }
+
+    case SystemState::APP_CONNECTED: {
+      // App is connected. Now check NRF link to Arduino.
+      // Update NRF to receive any pending packets
+      _nrf.update();
+
+      // Send a ping to check if Arduino is reachable
+      if (now - _lastHeartbeatMs >= NRF_HEARTBEAT_MS) {
+        _lastHeartbeatMs = now;
+        _nrf.sendPing();
+      }
+
+      // Update NRF state
+      if (_nrf.isLinkUp()) {
+        _nrfState = ConnectionState::CONNECTED;
+        _state = SystemState::NRF_CHECKING;
+        DBG_PRINTLN("[SYS] State: NRF_CHECKING - NRF link up, verifying Arduino...");
+      } else if (_nrfState == ConnectionState::ERROR) {
+        // NRF hardware failed - report to app and stay here
+        _nrfState = ConnectionState::ERROR;
+        // Keep trying to init NRF periodically
+        if (now - _lastHeartbeatMs >= 5000u) {
+          _lastHeartbeatMs = now;
+          DBG_PRINTLN("[SYS] Retrying NRF init...");
+          _nrf.begin();
+        }
+      } else {
+        _nrfState = ConnectionState::CONNECTING;
+      }
+      break;
+    }
+
+    case SystemState::NRF_CHECKING: {
+      // NRF link is up. Wait for first status from Arduino to confirm it's alive.
+      _nrf.update();
+
+      // Handle incoming NRF packets
+      StatusRspPayload status;
+      while (_nrf.getStatus(status)) {
+        _remoteStatus = status;
+        _hasRemoteStatus = true;
+        _state = SystemState::SYSTEM_READY;
+        DBG_PRINTLN("[SYS] State: SYSTEM_READY - Arduino confirmed alive");
+        break;
+      }
+
+      // Heartbeat to Arduino
+      if (now - _lastHeartbeatMs >= NRF_HEARTBEAT_MS) {
+        _lastHeartbeatMs = now;
+        _nrf.sendPing();
+      }
+
+      // If NRF link goes down, go back to APP_CONNECTED
+      if (!_nrf.isLinkUp()) {
+        _state = SystemState::APP_CONNECTED;
+        DBG_PRINTLN("[SYS] State: APP_CONNECTED - NRF link lost");
+      }
+      break;
+    }
+
+    case SystemState::SYSTEM_READY:
+    case SystemState::PUMP_RUNNING: {
+      // Full operation mode - all systems running
+      _sensors.update();
+      _nrf.update();
+
+      // Update NRF state
+      if (_nrf.isLinkUp()) {
+        _nrfState = ConnectionState::CONNECTED;
+      } else {
+        _nrfState = ConnectionState::DISCONNECTED;
+        _state = SystemState::APP_CONNECTED;
+        DBG_PRINTLN("[SYS] State: APP_CONNECTED - NRF link lost during operation");
+        // Force pump off via safety (we can't send command without NRF)
+        break;
+      }
+
+      // Handle incoming NRF packets
+      StatusRspPayload status;
+      while (_nrf.getStatus(status)) {
+        _remoteStatus = status;
+        _hasRemoteStatus = true;
+
+        // Forward new alarms to app immediately
+        if (status.alarmFlags != 0) {
+          static uint16_t lastAlarms = 0;
+          uint16_t newAlarms = status.alarmFlags & ~lastAlarms;
+          if (newAlarms) {
+            sendAlarmJson(newAlarms, 0);
+          }
+          lastAlarms = status.alarmFlags;
+        }
+      }
+
+      AlarmPayload alarmPkt;
+      while (_nrf.getAlarm(alarmPkt)) {
+        sendAlarmJson(alarmPkt.alarmFlags, alarmPkt.alarmCode);
+      }
+
+      // Heartbeat to Arduino
+      if (now - _lastHeartbeatMs >= NRF_HEARTBEAT_MS) {
+        _lastHeartbeatMs = now;
+        _nrf.sendPing();
+      }
+
+      // Forward sensor data to Arduino (so it has latest state for safety)
+      if (now - _lastSensorForwardMs >= 500u) {
+        _lastSensorForwardMs = now;
+        SensorDataPayload sd;
+        buildSensorData(sd);
+        _nrf.sendSensorData(sd);
+        _lastSensorData = sd;
+      }
+
+      // Compute safety action
+      uint16_t alarmFlags = getAlarmFlags();
+      _safety.setInputs(_nrf.isLinkUp(), _sensors.isUltrasonicValid(),
+                        _sensors.getFloatLow() || _sensors.getFloatHigh(),
+                        _sensors.hasMismatch(), alarmFlags,
+                        _hasRemoteStatus ? (_remoteStatus.pumpState != 0) : false,
+                        _hasRemoteStatus ? (_remoteStatus.flowPulseDetected != 0) : false);
+
+      bool desiredState;
+      uint8_t reason;
+      if (_safety.computePumpAction(desiredState, reason)) {
+        uint8_t cmd = desiredState ? PUMP_CMD_ON : PUMP_CMD_OFF;
+        _nrf.sendPumpCmd(cmd, reason);
+        DBG_PRINTF("[SYS] Auto pump cmd=%u reason=%u\n", cmd, reason);
+      }
+
+      // Automatic level control (if enabled and not in manual override)
+      if (_settings.autoControlEnabled && !_settings.manualPumpOverride
+          && _nrf.isLinkUp() && !_safety.hasCriticalAlarm()) {
+        uint8_t pct = _sensors.getLevelPercent();
+        if (pct != 255) {
+          // Hysteresis: turn on when below low threshold, off when above high
+          if (!_autoPumpState && pct <= _settings.lowLevelPct) {
+            _nrf.sendPumpCmd(PUMP_CMD_ON, REASON_LEVEL_LOW);
+            _autoPumpState = true;
+            DBG_PRINTF("[SYS] Auto ON level=%u%%\n", pct);
+          } else if (_autoPumpState && pct >= _settings.highLevelPct) {
+            _nrf.sendPumpCmd(PUMP_CMD_OFF, REASON_LEVEL_HIGH);
+            _autoPumpState = false;
+            DBG_PRINTF("[SYS] Auto OFF level=%u%%\n", pct);
+          }
+        }
+      }
+
+      // Update state based on pump status
+      if (_safety.hasCriticalAlarm()) {
+        _state = SystemState::ALARM;
+      } else if (_hasRemoteStatus && _remoteStatus.pumpState) {
+        _state = SystemState::PUMP_RUNNING;
+      } else {
+        _state = SystemState::SYSTEM_READY;
+      }
+      break;
+    }
+
+    case SystemState::ALARM:
+    case SystemState::COMM_FAULT:
+    case SystemState::SENSOR_FAULT:
+    case SystemState::EMERGENCY: {
+      // In alarm state: keep BLE running, keep NRF updated, but don't auto-control pump
+      _sensors.update();
+      _nrf.update();
+
+      // Still forward alarms to app
+      AlarmPayload alarmPkt;
+      while (_nrf.getAlarm(alarmPkt)) {
+        sendAlarmJson(alarmPkt.alarmFlags, alarmPkt.alarmCode);
+      }
+
+      // Try to recover: if alarms clear and NRF is up, go back to checking
+      if (!_safety.hasCriticalAlarm() && _nrf.isLinkUp()) {
+        _state = SystemState::SYSTEM_READY;
+        DBG_PRINTLN("[SYS] State: SYSTEM_READY - alarms cleared");
+      }
+      break;
+    }
+
+    default: {
+      // IDLE or unknown state
+      _state = SystemState::WAITING_FOR_APP;
+      break;
+    }
+  }
+
+  // Periodic telemetry (only when app is connected)
+  if (_ble.isConnected()) {
+    if (now - _lastTelemetryMs >= BLE_TELEMETRY_INTERVAL_MS) {
+      _lastTelemetryMs = now;
+      sendTelemetry();
+    }
+
+    // Periodic full status (less frequent)
+    if (now - _lastStatusMs >= BLE_STATUS_INTERVAL_MS) {
+      _lastStatusMs = now;
+      sendStatus();
+    }
+  }
+
+  delay(LOOP_YIELD_MS);
+}
+
+void SystemManager::buildSensorData(SensorDataPayload& out) {
+  memset(&out, 0, sizeof(out));
+  out.sensorMode       = static_cast<uint8_t>(_sensors.getMode());
+  out.floatLowState    = _sensors.getFloatLow() ? 1 : 0;
+  out.floatHighState   = _sensors.getFloatHigh() ? 1 : 0;
+  out.ultrasonicValid  = _sensors.isUltrasonicValid() ? 1 : 0;
+  out.ultrasonicMm     = _sensors.getUltrasonicMm();
+  out.levelMm          = _sensors.getLevelMm();
+  out.levelPercent     = _sensors.getLevelPercent();
+  out.mismatch         = _sensors.hasMismatch() ? 1 : 0;
+  out.sensorFailFlag   = _sensors.getSensorFailFlags() & 0xFF;  // lower byte
+}
+
+uint16_t SystemManager::getAlarmFlags() const {
+  uint16_t flags = 0;
+  flags |= _sensors.getSensorFailFlags();
+  if (_wdtReset) flags |= ALARM_WATCHDOG_RESET;
+  if (!_nrf.isLinkUp()) flags |= ALARM_NRF_TIMEOUT;
+  if (_hasRemoteStatus) {
+    flags |= _remoteStatus.alarmFlags;
+  }
+  return flags;
+}
+
+void SystemManager::handleAppJson(const String& json) {
+  String type = SimpleJsonParser::getString(json, "type");
+  DBG_PRINTF("[SYS] App msg type=%s\n", type.c_str());
+
+  if (type == "cmd") {
+    String cmd = SimpleJsonParser::getString(json, "cmd");
+    if (cmd == "pump_on") {
+      _nrf.sendPumpCmd(PUMP_CMD_ON, REASON_USER);
+      _settings.manualPumpOverride = true;
+      _settings.manualPumpState = true;
+      _autoPumpState = true;
+    } else if (cmd == "pump_off") {
+      _nrf.sendPumpCmd(PUMP_CMD_OFF, REASON_USER);
+      _settings.manualPumpOverride = true;
+      _settings.manualPumpState = false;
+      _autoPumpState = false;
+    } else if (cmd == "pump_auto") {
+      _settings.manualPumpOverride = false;
+    } else if (cmd == "emergency_off") {
+      _nrf.sendPumpCmd(PUMP_CMD_FORCE_OFF, REASON_EMERGENCY);
+      _autoPumpState = false;
+    } else if (cmd == "reset_alarms") {
+      _sensors.resetAlarms();
+      _safety.clearAlarms();
+    } else if (cmd == "restart") {
+      delay(100);
+      ESP.restart();
+    }
+    return;
+  }
+
+  if (type == "settings") {
+    String data = SimpleJsonParser::getObject(json, "data");
+    if (data.length() == 0) return;
+
+    // Check if each key exists, then read its value
+    String v;
+    v = SimpleJsonParser::getString(data, "sensorMode");
+    if (v.length() > 0) _settings.sensorMode = static_cast<SensorMode>(v.toInt());
+    v = SimpleJsonParser::getString(data, "tankHeightMm");
+    if (v.length() > 0) _settings.tankHeightMm = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "tankDiameterMm");
+    if (v.length() > 0) _settings.tankDiameterMm = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "sensorOffsetMm");
+    if (v.length() > 0) _settings.sensorOffsetMm = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "fullDistMm");
+    if (v.length() > 0) _settings.fullDistMm = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "offsetMm");
+    if (v.length() > 0) _settings.offsetMm = (int16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "calibration");
+    if (v.length() > 0) _settings.calibration = v.toFloat();
+    v = SimpleJsonParser::getString(data, "lowLevelPct");
+    if (v.length() > 0) _settings.lowLevelPct = (uint8_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "highLevelPct");
+    if (v.length() > 0) _settings.highLevelPct = (uint8_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "flowCheckSec");
+    if (v.length() > 0) _settings.flowCheckSec = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "pumpRetryMin");
+    if (v.length() > 0) _settings.pumpRetryMin = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "nrfTimeoutMs");
+    if (v.length() > 0) _settings.nrfTimeoutMs = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "pumpActiveHigh");
+    if (v.length() > 0) {
+      // App may send as bool (true/false) or as int (1/0)
+      if (v == "true") _settings.pumpActiveHigh = 1;
+      else if (v == "false") _settings.pumpActiveHigh = 0;
+      else _settings.pumpActiveHigh = (uint8_t)v.toInt();
+    }
+    v = SimpleJsonParser::getString(data, "flowPulsePerLiter");
+    if (v.length() > 0) _settings.flowPulsePerLiter = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "enableWatchdog");
+    if (v.length() > 0) {
+      if (v == "true") _settings.enableWatchdog = 1;
+      else if (v == "false") _settings.enableWatchdog = 0;
+      else _settings.enableWatchdog = (uint8_t)v.toInt();
+    }
+    v = SimpleJsonParser::getString(data, "nrfChannel");
+    if (v.length() > 0) _settings.nrfChannel = (uint8_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "requireBothAgree");
+    if (v.length() > 0) _settings.requireBothAgree = (v == "true" || v == "1");
+    v = SimpleJsonParser::getString(data, "autoControlEnabled");
+    if (v.length() > 0) _settings.autoControlEnabled = (v == "true" || v == "1");
+
+    applySettings();
+
+    // Push config update to Arduino
+    ConfigUpdatePayload cfg;
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.flowCheckSec      = _settings.flowCheckSec;
+    cfg.pumpRetryMin      = _settings.pumpRetryMin;
+    cfg.nrfTimeoutMs      = _settings.nrfTimeoutMs;
+    cfg.pumpActiveHigh    = _settings.pumpActiveHigh;
+    cfg.flowPulsePerLiter = _settings.flowPulsePerLiter;
+    cfg.enableWatchdog    = _settings.enableWatchdog;
+    _nrf.sendConfigUpdate(cfg);
+
+    _ble.sendJson("{\"type\":\"ack\",\"msg\":\"settings_applied\"}");
+    return;
+  }
+
+  if (type == "req") {
+    String req = SimpleJsonParser::getString(json, "req");
+    if (req == "status") {
+      sendStatus();
+    } else if (req == "diagnostics") {
+      sendDiagnostics();
+    }
+    return;
+  }
+}
+
+void SystemManager::sendTelemetry() {
+  if (!_ble.isConnected()) return;
+
+  SimpleJsonBuilder b;
+  b.add("type", BLE_MSG_TELEMETRY);
+  b.beginObject("data");
+  b.add("uptimeMs",      (uint32_t)millis());
+  b.add("levelMm",       (uint32_t)_sensors.getLevelMm());
+  b.add("levelPct",      (uint32_t)_sensors.getLevelPercent());
+  b.add("usMm",          (uint32_t)_sensors.getUltrasonicMm());
+  b.add("usValid",       _sensors.isUltrasonicValid());
+  b.add("floatLow",      _sensors.getFloatLow());
+  b.add("floatHigh",     _sensors.getFloatHigh());
+  b.add("mismatch",      _sensors.hasMismatch());
+  b.add("sensorMode",    (uint32_t)static_cast<uint8_t>(_sensors.getMode()));
+
+  if (_hasRemoteStatus) {
+    b.add("pumpState",      _remoteStatus.pumpState != 0);
+    b.add("flowDetected",   _remoteStatus.flowPulseDetected != 0);
+    b.add("flowRateMlMin",  (uint32_t)_remoteStatus.flowRateMlMin);
+    b.add("pumpMinutes",    (uint32_t)_remoteStatus.pumpOnMinutes);
+    b.add("remoteAlarms",   (uint32_t)_remoteStatus.alarmFlags);
+    b.add("remoteWdResets", (uint32_t)_remoteStatus.watchdogResets);
+    b.add("remoteNrfQ",     (uint32_t)_remoteStatus.nrfQuality);
+    b.add("supplyMv",       (uint32_t)_remoteStatus.supplyMv);
+  }
+
+  b.add("alarms",       (uint32_t)getAlarmFlags());
+  b.add("state",        (uint32_t)static_cast<uint8_t>(_state));
+  b.add("bleConnected", _ble.isConnected());
+  b.add("nrfLinkUp",    _nrf.isLinkUp());
+  b.add("nrfQuality",   (uint32_t)_nrf.getQuality());
+  b.add("rssi",         (uint32_t)_nrf.getRssi());
+  b.endObject();
+  _ble.sendJson(b.toString());
+}
+
+void SystemManager::sendStatus() {
+  if (!_ble.isConnected()) return;
+
+  SimpleJsonBuilder b;
+  b.add("type", BLE_MSG_STATUS);
+  b.beginObject("data");
+  b.add("fwVersion",   FW_VERSION_STRING);
+  b.add("author",      FW_AUTHOR);
+  b.add("buildDate",   FW_BUILD_DATE);
+  b.add("uptimeMs",    (uint32_t)millis());
+  b.add("state",       (uint32_t)static_cast<uint8_t>(_state));
+  b.add("bleState",    (uint32_t)static_cast<uint8_t>(_bleState));
+  b.add("nrfState",    (uint32_t)static_cast<uint8_t>(_nrfState));
+  b.add("resetReason", _resetReason);
+  b.add("wdtReset",    _wdtReset);
+  b.add("alarms",      (uint32_t)getAlarmFlags());
+
+  // sensors nested object
+  b.beginObject("sensors");
+  b.add("mode",        (uint32_t)static_cast<uint8_t>(_sensors.getMode()));
+  b.add("usMm",        (uint32_t)_sensors.getUltrasonicMm());
+  b.add("usValid",     _sensors.isUltrasonicValid());
+  b.add("floatLow",    _sensors.getFloatLow());
+  b.add("floatHigh",   _sensors.getFloatHigh());
+  b.add("floatLowOk",  _sensors.isFloatLowValid());
+  b.add("floatHighOk", _sensors.isFloatHighValid());
+  b.add("levelMm",     (uint32_t)_sensors.getLevelMm());
+  b.add("levelPct",    (uint32_t)_sensors.getLevelPercent());
+  b.add("mismatch",    _sensors.hasMismatch());
+  b.add("failFlags",   (uint32_t)_sensors.getSensorFailFlags());
+  b.endObject();
+
+  // nrf nested object
+  b.beginObject("nrf");
+  b.add("linkUp",      _nrf.isLinkUp());
+  b.add("quality",     (uint32_t)_nrf.getQuality());
+  b.add("rssi",        (uint32_t)_nrf.getRssi());
+  b.add("lastRxMs",    (uint32_t)_nrf.getLastRxMs());
+  b.add("txAttempts",  (uint32_t)_nrf.getTxAttempts());
+  b.add("txFailures",  (uint32_t)_nrf.getTxFailures());
+  b.add("rxCount",     (uint32_t)_nrf.getRxCount());
+  b.endObject();
+
+  // remote nested object (Arduino status)
+  if (_hasRemoteStatus) {
+    b.beginObject("remote");
+    b.add("pumpState",     _remoteStatus.pumpState != 0);
+    b.add("flowDetected",  _remoteStatus.flowPulseDetected != 0);
+    b.add("flowRateMlMin", (uint32_t)_remoteStatus.flowRateMlMin);
+    b.add("flowPulses",    (uint32_t)_remoteStatus.flowPulseCount);
+    b.add("pumpMinutes",   (uint32_t)_remoteStatus.pumpOnMinutes);
+    b.add("alarms",        (uint32_t)_remoteStatus.alarmFlags);
+    b.add("wdResets",      (uint32_t)_remoteStatus.watchdogResets);
+    b.add("nrfQuality",    (uint32_t)_remoteStatus.nrfQuality);
+    b.add("supplyMv",      (uint32_t)_remoteStatus.supplyMv);
+    String fwVer = String(_remoteStatus.firmwareMajor) + "." +
+                   String(_remoteStatus.firmwareMinor) + "." +
+                   String(_remoteStatus.firmwarePatch);
+    b.add("fwVersion", fwVer);
+    b.endObject();
+  }
+
+  // settings nested object
+  b.beginObject("settings");
+  b.add("sensorMode",        (uint32_t)static_cast<uint8_t>(_settings.sensorMode));
+  b.add("tankHeightMm",      (uint32_t)_settings.tankHeightMm);
+  b.add("tankDiameterMm",    (uint32_t)_settings.tankDiameterMm);
+  b.add("sensorOffsetMm",    (uint32_t)_settings.sensorOffsetMm);
+  b.add("fullDistMm",        (uint32_t)_settings.fullDistMm);
+  b.add("offsetMm",          (long)_settings.offsetMm);
+  b.addFloat("calibration",  _settings.calibration);
+  b.add("lowLevelPct",       (uint32_t)_settings.lowLevelPct);
+  b.add("highLevelPct",      (uint32_t)_settings.highLevelPct);
+  b.add("flowCheckSec",      (uint32_t)_settings.flowCheckSec);
+  b.add("pumpRetryMin",      (uint32_t)_settings.pumpRetryMin);
+  b.add("nrfTimeoutMs",      (uint32_t)_settings.nrfTimeoutMs);
+  b.add("pumpActiveHigh",    _settings.pumpActiveHigh != 0);
+  b.add("flowPulsePerLiter", (uint32_t)_settings.flowPulsePerLiter);
+  b.add("enableWatchdog",    _settings.enableWatchdog != 0);
+  b.add("nrfChannel",        (uint32_t)_settings.nrfChannel);
+  b.add("requireBothAgree",  _settings.requireBothAgree);
+  b.add("autoControl",       _settings.autoControlEnabled);
+  b.endObject();
+  b.endObject();
+  _ble.sendJson(b.toString());
+}
+
+void SystemManager::sendDiagnostics() {
+  if (!_ble.isConnected()) return;
+
+  SimpleJsonBuilder b;
+  b.add("type", BLE_MSG_DIAGNOSTICS);
+  b.beginObject("data");
+  b.add("fwVersion",   FW_VERSION_STRING);
+  b.add("fwAuthor",    FW_AUTHOR);
+  b.add("buildDate",   FW_BUILD_DATE);
+  b.add("uptimeMs",    (uint32_t)millis());
+  b.add("resetReason", _resetReason);
+  b.add("wdtReset",    _wdtReset);
+  b.add("bootCount",   (uint32_t)_bootCount);
+  b.add("freeHeap",    (uint32_t)ESP.getFreeHeap());
+  b.add("chipModel",   ESP.getChipModel());
+  b.add("chipRev",     (uint32_t)ESP.getChipRevision());
+  b.add("cpuFreqMHz",  (uint32_t)ESP.getCpuFreqMHz());
+  b.add("flashSize",   (uint32_t)ESP.getFlashChipSize());
+  b.add("nrfTxTotal",  (uint32_t)_nrf.getTxAttempts());
+  b.add("nrfTxFailed", (uint32_t)_nrf.getTxFailures());
+  b.add("nrfRxCount",  (uint32_t)_nrf.getRxCount());
+  b.add("nrfQuality",  (uint32_t)_nrf.getQuality());
+  b.add("nrfRssi",     (uint32_t)_nrf.getRssi());
+  b.add("nrfLastRxMs", (uint32_t)_nrf.getLastRxMs());
+  b.add("alarms",      (uint32_t)getAlarmFlags());
+  b.endObject();
+  _ble.sendJson(b.toString());
+}
+
+void SystemManager::sendAlarmJson(uint16_t flags, uint8_t code) {
+  if (!_ble.isConnected()) return;
+
+  SimpleJsonBuilder b;
+  b.add("type", BLE_MSG_ALARM);
+  b.beginObject("data");
+  b.add("flags",     (uint32_t)flags);
+  b.add("code",      (uint32_t)code);
+  b.add("timestamp", (uint32_t)millis());
+  b.endObject();
+  _ble.sendJson(b.toString());
+}

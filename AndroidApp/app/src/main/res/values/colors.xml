@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Primary palette - Professional Light SCADA-like -->
+    <color name="brand_primary">#1565C0</color>          <!-- Deep blue -->
+    <color name="brand_primary_dark">#0D47A1</color>
+    <color name="brand_primary_light">#5E92F3</color>
+    <color name="brand_accent">#00897B</color>           <!-- Industrial teal -->
+    <color name="brand_accent_dark">#00695C</color>
+
+    <!-- Status colors -->
+    <color name="status_ok">#2E7D32</color>              <!-- Green -->
+    <color name="status_ok_light">#C8E6C9</color>
+    <color name="status_warning">#F57F17</color>         <!-- Amber -->
+    <color name="status_warning_light">#FFF9C4</color>
+    <color name="status_error">#C62828</color>           <!-- Red -->
+    <color name="status_error_light">#FFCDD2</color>
+    <color name="status_info">#1565C0</color>            <!-- Blue -->
+    <color name="status_info_light">#BBDEFB</color>
+    <color name="status_neutral">#546E7A</color>         <!-- Blue-grey -->
+
+    <!-- Surface -->
+    <color name="bg_main">#F5F7FA</color>                <!-- Light grey background -->
+    <color name="bg_card">#FFFFFF</color>
+    <color name="bg_card_alt">#FAFBFC</color>
+    <color name="bg_input">#FFFFFF</color>
+
+    <!-- Text -->
+    <color name="text_primary">#212121</color>
+    <color name="text_secondary">#616161</color>
+    <color name="text_hint">#9E9E9E</color>
+    <color name="text_on_primary">#FFFFFF</color>
+    <color name="text_inverse">#FFFFFF</color>
+
+    <!-- Tank visualization -->
+    <color name="tank_wall">#90A4AE</color>
+    <color name="tank_wall_dark">#546E7A</color>
+    <color name="tank_water">#1976D2</color>
+    <color name="tank_water_light">#64B5F6</color>
+    <color name="tank_water_dark">#0D47A1</color>
+    <color name="tank_empty">#ECEFF1</color>
+
+    <!-- Lines / borders -->
+    <color name="divider">#E0E0E0</color>
+    <color name="border">#CFD8DC</color>
+
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="transparent">#00000000</color>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fallback launcher icon for pre-Android 8 devices.
+     Uses a vector drawable so we don't need PNGs for every density. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#1565C0"
+        android:pathData="M0,0h48v48h-48z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M24,8
+                          C 24,8  32,18  32,28
+                          A 8,8 0 1,1 16,28
+                          C 16,18 24,8 24,8 Z" />
+</vector>

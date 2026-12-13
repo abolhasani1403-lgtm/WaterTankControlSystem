@@ -1,0 +1,25 @@
+# Android / Gradle
+*.apk
+*.aab
+*.ap_
+*.dex
+.gradle/
+build/
+**/build/
+local.properties
+*.iml
+.idea/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Arduino / ESP32 build outputs
+*.bin
+*.elf
+*.hex
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+*.swp
+*~

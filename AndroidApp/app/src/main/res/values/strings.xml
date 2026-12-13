@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- App strings -->
+    <string name="app_name">کنترل مخزن آب</string>
+    <string name="app_name_en">Water Tank Control</string>
+    <string name="developer_name">احسان ابوالحسنی</string>
+    <string name="developer_role">توسعه‌دهنده</string>
+    <string name="version">نسخه 1.0.0</string>
+
+    <!-- Navigation -->
+    <string name="nav_dashboard">داشبورد</string>
+    <string name="nav_settings">تنظیمات</string>
+    <string name="nav_diagnostics">عیب‌یابی</string>
+    <string name="nav_alarms">آلارم‌ها</string>
+
+    <!-- Dashboard -->
+    <string name="dash_title">داشبورد سیستم</string>
+    <string name="dash_water_level">سطح آب</string>
+    <string name="dash_volume">حجم آب</string>
+    <string name="dash_height">ارتفاع آب</string>
+    <string name="dash_pump_status">وضعیت پمپ</string>
+    <string name="dash_pump_on">روشن</string>
+    <string name="dash_pump_off">خاموش</string>
+    <string name="dash_pump_starting">در حال استارت</string>
+    <string name="dash_pump_dry_run">خشک‌کار</string>
+    <string name="dash_pump_fault">خطا</string>
+    <string name="dash_pump_waiting_retry">منتظر تلاش مجدد</string>
+    <string name="dash_flow_status">فلومتر</string>
+    <string name="dash_flow_detected">جریان دارد</string>
+    <string name="dash_flow_no">بدون جریان</string>
+    <string name="dash_flow_rate">نرخ جریان</string>
+    <string name="dash_float_low">فلوتر پایین</string>
+    <string name="dash_float_high">فلوتر بالا</string>
+    <string name="dash_float_active">فعال</string>
+    <string name="dash_float_inactive">غیرفعال</string>
+    <string name="dash_us_sensor">سنسور اولتراسونیک</string>
+    <string name="dash_us_valid">معتبر</string>
+    <string name="dash_us_invalid">نامعتبر</string>
+    <string name="dash_sensor_mode">حالت سنسور</string>
+    <string name="dash_mode_us">فقط اولتراسونیک</string>
+    <string name="dash_mode_float">فقط فلوتر</string>
+    <string name="dash_mode_hybrid">ترکیبی</string>
+    <string name="dash_nrf_status">ارتباط NRF</string>
+    <string name="dash_ble_status">ارتباط BLE</string>
+    <string name="dash_connected">متصل</string>
+    <string name="dash_disconnected">قطع</string>
+    <string name="dash_alarms">آلارم‌ها</string>
+    <string name="dash_no_alarm">بدون آلارم</string>
+    <string name="dash_pump_minutes">زمان روشن بودن پمپ (دقیقه)</string>
+
+    <!-- Actions -->
+    <string name="action_pump_on">روشن کردن پمپ</string>
+    <string name="action_pump_off">خاموش کردن پمپ</string>
+    <string name="action_pump_auto">حالت خودکار</string>
+    <string name="action_emergency_off">خاموش اضطراری</string>
+    <string name="action_reset_alarms">پاک کردن آلارم‌ها</string>
+    <string name="action_connect_ble">اتصال BLE</string>
+    <string name="action_disconnect_ble">قطع اتصال</string>
+    <string name="action_restart_device">ریست دستگاه</string>
+
+    <!-- Settings -->
+    <string name="settings_sensor_mode">حالت سنسور</string>
+    <string name="settings_tank_height">ارتفاع مخزن (mm)</string>
+    <string name="settings_tank_diameter">قطر مخزن (mm)</string>
+    <string name="settings_sensor_offset">فاصله سنسور تا کف (mm)</string>
+    <string name="settings_full_distance">فاصله سنسور تا سطح پر (mm)</string>
+    <string name="settings_offset">Offset (mm)</string>
+    <string name="settings_calibration">کالیبراسیون</string>
+    <string name="settings_low_level">حداقل سطح روشن شدن پمپ (%)</string>
+    <string name="settings_high_level">حداکثر سطح خاموش شدن پمپ (%)</string>
+    <string name="settings_flow_check">زمان بررسی فلومتر (ثانیه)</string>
+    <string name="settings_retry_min">زمان روشن شدن مجدد (دقیقه)</string>
+    <string name="settings_nrf_timeout">Timeout ارتباط NRF (ms)</string>
+    <string name="settings_pump_active_high">رله Active High</string>
+    <string name="settings_flow_pulse_per_liter">پالس فلومتر در لیتر</string>
+    <string name="settings_enable_watchdog">فعال‌سازی Watchdog</string>
+    <string name="settings_nrf_channel">کانال NRF</string>
+    <string name="settings_require_both_agree">تأیید هر دو سنسور (Hybrid)</string>
+    <string name="settings_auto_control">کنترل خودکار پمپ</string>
+    <string name="settings_apply">اعمال تنظیمات</string>
+    <string name="settings_save">ذخیره</string>
+
+    <!-- Diagnostics -->
+    <string name="diag_title">عیب‌یابی سیستم</string>
+    <string name="diag_nrf_quality">کیفیت لینک NRF</string>
+    <string name="diag_ble_quality">کیفیت BLE</string>
+    <string name="diag_rssi">RSSI (dBm)</string>
+    <string name="diag_last_rx">آخرین دریافت داده</string>
+    <string name="diag_fw_version">نسخه Firmware</string>
+    <string name="diag_watchdog">وضعیت Watchdog</string>
+    <string name="diag_sensors_status">وضعیت سنسورها</string>
+    <string name="diag_errors">خطاهای سیستم</string>
+    <string name="diag_uptime">زمان روشن بودن</string>
+    <string name="diag_reset_reason">علت ریست</string>
+    <string name="diag_free_heap">حافظه آزاد</string>
+    <string name="diag_chip_model">مدل چیپ</string>
+
+    <!-- Alarms -->
+    <string name="alarm_title">آلارم‌های سیستم</string>
+    <string name="alarm_no_alarms">بدون آلارم فعال</string>
+    <string name="alarm_nrf_timeout">قطع ارتباط NRF</string>
+    <string name="alarm_watchdog_reset">ریست Watchdog</string>
+    <string name="alarm_dry_run">خشک‌کار پمپ</string>
+    <string name="alarm_pump_fault">خطای پمپ</string>
+    <string name="alarm_flow_timeout">قطع فلومتر</string>
+    <string name="alarm_sensor_fail">خرابی سنسور</string>
+    <string name="alarm_mismatch">عدم تطابق سنسورها</string>
+    <string name="alarm_float_fault">خرابی فلوتر</string>
+    <string name="alarm_overcurrent">جریان بیش از حد</string>
+    <string name="alarm_system">خطای سیستم</string>
+    <string name="alarm_ultrasonic_bad">داده نامعتبر اولتراسونیک</string>
+    <string name="alarm_config_error">خطای پیکربندی</string>
+
+    <!-- Common -->
+    <string name="ok">تأیید</string>
+    <string name="cancel">انصراف</string>
+    <string name="save">ذخیره</string>
+    <string name="apply">اعمال</string>
+    <string name="yes">بله</string>
+    <string name="no">خیر</string>
+    <string name="connected">متصل</string>
+    <string name="disconnected">قطع شده</string>
+    <string name="connecting">در حال اتصال</string>
+    <string name="permission_required">دسترسی لازم است</string>
+    <string name="permission_bluetooth_rationale">برای اتصال به دستگاه، دسترسی بلوتوث لازم است.</string>
+    <string name="device_not_found">دستگاه یافت نشد</string>
+    <string name="ble_not_supported">BLE در این دستگاه پشتیبانی نمی‌شود</string>
+
+    <!-- About -->
+    <string name="about_title">درباره برنامه</string>
+    <string name="about_developer">توسعه‌دهنده: احسان ابوالحسنی</string>
+    <string name="about_version">نسخه 1.0.0</string>
+    <string name="about_description">سیستم کنترل صنعتی سطح مخزن آب با ESP32 و Arduino و NRF24L01</string>
+
+</resources>
