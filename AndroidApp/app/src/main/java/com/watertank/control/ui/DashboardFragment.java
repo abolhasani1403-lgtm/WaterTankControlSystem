@@ -34,7 +34,7 @@ import com.watertank.control.view.TankView;
 public class DashboardFragment extends Fragment implements BLEConnectionManager.DataListener {
 
     private TankView tankView;
-    private TextView tvLevelPct, tvLevelHeight, tvVolume;
+    private TextView tvLevelPct, tvLevelHeight, tvVolume, tvUsDistance;
     private TextView tvPump, tvFlow, tvFloatLow, tvFloatHigh, tvUs, tvSensorMode, tvNrf, tvBle;
     private TextView tvConnState, tvActiveAlarms;
     private TextView tvSystemState, tvBleState, tvNrfState, tvPumpState, tvErrorState;
@@ -65,6 +65,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         tvLevelPct = v.findViewById(R.id.tvLevelPercent);
         tvLevelHeight = v.findViewById(R.id.tvLevelHeight);
         tvVolume = v.findViewById(R.id.tvVolumeLiters);
+        tvUsDistance = v.findViewById(R.id.tvUsDistance);
         tvPump = v.findViewById(R.id.tvPumpStatus);
         tvFlow = v.findViewById(R.id.tvFlowStatus);
         tvFloatLow = v.findViewById(R.id.tvFloatLow);
@@ -170,6 +171,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         tvLevelPct.setText("--%");
         tvLevelHeight.setText("-- mm");
         tvVolume.setText("-- L");
+        tvUsDistance.setText("-- mm");
         tvPump.setText(R.string.dash_pump_off);
         tvPump.setTextColor(color(R.color.status_error));
         tvFlow.setText(R.string.dash_flow_no);
@@ -198,6 +200,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
             tvLevelHeight.setText(t.levelMm + " mm");
             double vol = settings.computeVolumeLiters(t.levelMm);
             tvVolume.setText(String.format("%.1f L", vol));
+            tvUsDistance.setText(t.usValid ? (t.usMm + " mm") : "-- mm");
 
             // Pump
             if (t.pumpState) {
