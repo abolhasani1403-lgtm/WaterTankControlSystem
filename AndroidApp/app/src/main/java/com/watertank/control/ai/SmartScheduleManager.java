@@ -150,17 +150,19 @@ public class SmartScheduleManager {
         e.putInt(KEY_DEMO_SIM_HOUR, demoSimHour);
         e.putBoolean(KEY_DEMO_USE_SIM_HOUR, demoUseSimHour);
 
-        JSONArray aMin = new JSONArray();
-        JSONArray aTgt = new JSONArray();
-        JSONArray aCons = new JSONArray();
-        for (int i = 0; i < 24; i++) {
-            aMin.put(hourlyMinPct[i]);
-            aTgt.put(hourlyTargetPct[i]);
-            aCons.put(hourlyConsumptionPct[i]);
-        }
-        e.putString(KEY_HOURLY_MIN, aMin.toString());
-        e.putString(KEY_HOURLY_TARGET, aTgt.toString());
-        e.putString(KEY_CONSUMPTION, aCons.toString());
+        try {
+            JSONArray aMin = new JSONArray();
+            JSONArray aTgt = new JSONArray();
+            JSONArray aCons = new JSONArray();
+            for (int i = 0; i < 24; i++) {
+                aMin.put(hourlyMinPct[i]);
+                aTgt.put(hourlyTargetPct[i]);
+                aCons.put((double) hourlyConsumptionPct[i]);
+            }
+            e.putString(KEY_HOURLY_MIN, aMin.toString());
+            e.putString(KEY_HOURLY_TARGET, aTgt.toString());
+            e.putString(KEY_CONSUMPTION, aCons.toString());
+        } catch (Exception ignored) {}
         e.apply();
     }
 
