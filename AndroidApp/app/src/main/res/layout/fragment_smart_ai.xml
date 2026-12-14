@@ -256,7 +256,41 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:max="23"
-                    android:progress="13"
+                    android:progress="0"
+                    android:layout_marginTop="@dimen/spacing_xs" />
+
+                <TextView
+                    android:id="@+id/tvDemoSpeedLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="سرعت حرکت زمان دمو: ۵ دقیقه در هر ثانیه"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:layout_marginTop="@dimen/spacing_s" />
+
+                <SeekBar
+                    android:id="@+id/seekDemoSpeed"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="29"
+                    android:progress="4"
+                    android:layout_marginTop="@dimen/spacing_xs" />
+
+                <TextView
+                    android:id="@+id/tvDemoConsMultLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="ضریب مصرف ساختمان در دمو: 1.0x"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    android:layout_marginTop="@dimen/spacing_s" />
+
+                <SeekBar
+                    android:id="@+id/seekDemoConsMult"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="27"
+                    android:progress="7"
                     android:layout_marginTop="@dimen/spacing_xs" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

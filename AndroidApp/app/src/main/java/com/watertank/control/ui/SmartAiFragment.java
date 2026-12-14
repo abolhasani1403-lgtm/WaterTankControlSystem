@@ -38,9 +38,9 @@ import java.util.Locale;
 public class SmartAiFragment extends Fragment {
 
     private TextView tvSmartPhase, tvSmartThresholds, tvProbeAndFallbackStatus, tvSeasonalStats, tvDepletionStatus;
-    private TextView tvSimHourLabel, tvAiSummary, tvSelectedDateInfo, tvSpecialDatesList, tvJalaliMonthYear;
+    private TextView tvSimHourLabel, tvDemoSpeedLabel, tvDemoConsMultLabel, tvAiSummary, tvSelectedDateInfo, tvSpecialDatesList, tvJalaliMonthYear;
     private CheckBox cbAiEnabled, cbIntakeSensorEnabled, cbUseSimHour, cbIsHoliday, cbNotifyPhone, cbTelegramEnabled;
-    private SeekBar seekSimHour;
+    private SeekBar seekSimHour, seekDemoSpeed, seekDemoConsMult;
     private GridLayout gridShamsiCalendar;
     private MaterialButton btnPrevMonth, btnNextMonth, btnToggleSpecialDay, btnSyncToEsp32, btnTestTelegram, btnRunAiAnalyze;
     private TextInputEditText etWaterCutHours, etPowerCutHours, etApiKey, etApiModel, etApiUrl, etTelegramToken, etTelegramChatId, etTelegramProxy;
@@ -66,6 +66,8 @@ public class SmartAiFragment extends Fragment {
         tvSeasonalStats = v.findViewById(R.id.tvSeasonalStats);
         tvDepletionStatus = v.findViewById(R.id.tvDepletionStatus);
         tvSimHourLabel = v.findViewById(R.id.tvSimHourLabel);
+        tvDemoSpeedLabel = v.findViewById(R.id.tvDemoSpeedLabel);
+        tvDemoConsMultLabel = v.findViewById(R.id.tvDemoConsMultLabel);
         tvAiSummary = v.findViewById(R.id.tvAiSummary);
         tvSelectedDateInfo = v.findViewById(R.id.tvSelectedDateInfo);
         tvSpecialDatesList = v.findViewById(R.id.tvSpecialDatesList);
@@ -78,6 +80,8 @@ public class SmartAiFragment extends Fragment {
         cbUseSimHour = v.findViewById(R.id.cbUseSimHour);
         cbIsHoliday = v.findViewById(R.id.cbIsHoliday);
         seekSimHour = v.findViewById(R.id.seekSimHour);
+        seekDemoSpeed = v.findViewById(R.id.seekDemoSpeed);
+        seekDemoConsMult = v.findViewById(R.id.seekDemoConsMult);
 
         gridShamsiCalendar = v.findViewById(R.id.gridShamsiCalendar);
         btnPrevMonth = v.findViewById(R.id.btnPrevMonth);
@@ -170,6 +174,32 @@ public class SmartAiFragment extends Fragment {
             @Override public void onStopTrackingTouch(SeekBar seekBar) {}
         });
 
+        seekDemoSpeed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                int speed = Math.max(1, progress + 1);
+                smartMgr.setDemoTimeSpeedMinPerSec(speed);
+                if (fromUser) smartMgr.save();
+                tvDemoSpeedLabel.setText(String.format(Locale.US,
+                        "سرعت حرکت زمان دمو: %d دقیقه در هر ثانیه", speed));
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
+        seekDemoConsMult.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                float mult = 0.3f + (progress * 0.1f);
+                smartMgr.setDemoConsumptionMult(mult);
+                if (fromUser) smartMgr.save();
+                tvDemoConsMultLabel.setText(String.format(Locale.US,
+                        "ضریب مصرف ساختمان در دمو: %.1fx", mult));
+            }
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        });
+
         cbUseSimHour.setOnCheckedChangeListener((btn, checked) -> {
             smartMgr.setDemoUseSimHour(checked);
             smartMgr.save();
@@ -203,6 +233,8 @@ public class SmartAiFragment extends Fragment {
         cbUseSimHour.setChecked(smartMgr.isDemoUseSimHour());
         cbIsHoliday.setChecked(smartMgr.isHoliday());
         seekSimHour.setProgress(smartMgr.getDemoSimHour());
+        seekDemoSpeed.setProgress(Math.max(0, smartMgr.getDemoTimeSpeedMinPerSec() - 1));
+        seekDemoConsMult.setProgress(Math.max(0, Math.min(27, Math.round((smartMgr.getDemoConsumptionMult() - 0.3f) / 0.1f))));
         etWaterCutHours.setText(smartMgr.getWaterCutText());
         etPowerCutHours.setText(smartMgr.getPowerCutText());
         etApiKey.setText(smartMgr.getApiKey());
@@ -350,7 +382,12 @@ public class SmartAiFragment extends Fragment {
         String tehranClock = PersianCalendarHelper.getTehranTimeString();
         String todayShamsi = PersianCalendarHelper.formatJalaliDisplay(SmartScheduleManager.getTodayDateKey());
 
-        tvSimHourLabel.setText(String.format(Locale.US, "ساعت شبیه‌سازی: %02d:00", smartMgr.getDemoSimHour()));
+        tvSimHourLabel.setText(String.format(Locale.US, "ساعت شبیه‌سازی: %02d:%02d",
+                smartMgr.getDemoSimHour(), smartMgr.getDemoSimMinute()));
+        tvDemoSpeedLabel.setText(String.format(Locale.US,
+                "سرعت حرکت زمان دمو: %d دقیقه در هر ثانیه", smartMgr.getDemoTimeSpeedMinPerSec()));
+        tvDemoConsMultLabel.setText(String.format(Locale.US,
+                "ضریب مصرف ساختمان در دمو: %.1fx", smartMgr.getDemoConsumptionMult()));
         tvSmartPhase.setText(String.format(Locale.US,
                 "تهران %s (%s — ساعت %s) | فاز %02d:00: %s",
                 todayShamsi, todayName, tehranClock, h, smartMgr.getPhaseNameForHour(h)));

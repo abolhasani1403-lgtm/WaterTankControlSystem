@@ -54,6 +54,8 @@ public class BLEConnectionManager implements BLEManager.Listener {
     private boolean demoAutoMode = true;
     private int demoAlarms = 0;
     private long demoStartMs = 0L;
+    private long demoSimClockMs = 0L;
+    private int demoMinuteOfDay = 0;
     private int demoTickCount = 0;
 
     private final Runnable demoRunnable = new Runnable() {
@@ -106,12 +108,18 @@ public class BLEConnectionManager implements BLEManager.Listener {
             ble.disconnect();
         }
         demoMode = true;
-        demoLevelPct = 42f;
+        demoLevelPct = 65f;
         demoPumpOn = true;
         demoAutoMode = true;
         demoAlarms = 0;
         demoStartMs = System.currentTimeMillis();
+        demoSimClockMs = demoStartMs;
+        demoMinuteOfDay = 0;
         demoTickCount = 0;
+        SmartScheduleManager smInit = SmartScheduleManager.getInstance(appContext);
+        smInit.setDemoUseSimHour(true);
+        smInit.setDemoSimHour(0);
+        smInit.setDemoSimMinute(0);
         DepletionAlertEngine.getInstance(appContext).resetSession();
 
         for (DataListener l : new ArrayList<>(listeners)) {
@@ -142,6 +150,18 @@ public class BLEConnectionManager implements BLEManager.Listener {
         if (!demoMode) return;
         AppSettings settings = new SettingsStorage(appContext).load();
         SmartScheduleManager smartMgr = SmartScheduleManager.getInstance(appContext);
+        int speedMin = smartMgr.getDemoTimeSpeedMinPerSec();
+        if (smartMgr.isDemoUseSimHour()) {
+            if (demoTickCount > 0) {
+                demoMinuteOfDay = (demoMinuteOfDay + speedMin) % (24 * 60);
+                demoSimClockMs += speedMin * 60_000L;
+            }
+            smartMgr.setDemoSimHour(demoMinuteOfDay / 60);
+            smartMgr.setDemoSimMinute(demoMinuteOfDay % 60);
+        } else {
+            demoSimClockMs = System.currentTimeMillis();
+        }
+
         int activeHour = smartMgr.getActiveHour();
         boolean aiOn = smartMgr.isAiEnabled();
         boolean powerCut = aiOn && smartMgr.isPowerCutAt(activeHour);
@@ -154,20 +174,26 @@ public class BLEConnectionManager implements BLEManager.Listener {
                 ? smartMgr.getTargetPctForHour(activeHour)
                 : Math.max(lowThresh + 5, Math.min(100, settings.highLevelPct));
 
-        float drainRate = aiOn ? Math.max(0.4f, smartMgr.getConsumptionPctForHour(activeHour) / 8.0f) : 1.0f;
-        boolean intakeOkNow = !smartMgr.isIntakeSensorEnabled() || !waterCut;
+        float dtSimHours = speedMin / 60.0f;
+        float hourlyCons = (aiOn ? smartMgr.getConsumptionPctForHour(activeHour) : 5.0f)
+                * smartMgr.getDemoConsumptionMult();
+        float drainThisTick = hourlyCons * dtSimHours;
+        float drainRate = Math.max(0.4f, hourlyCons / 8.0f);
+        boolean intakeOkNow = !waterCut;
         boolean flowOkNow = !waterCut && intakeOkNow;
 
         if (powerCut) {
             demoPumpOn = false;
+            demoLevelPct -= drainThisTick;
         } else if (demoPumpOn && demoAlarms == 0) {
             if (flowOkNow) {
-                demoLevelPct += 2.2f;
+                demoLevelPct += (18.0f * dtSimHours) - drainThisTick;
             } else {
-                demoLevelPct -= drainRate;
+                demoPumpOn = false;
+                demoLevelPct -= drainThisTick;
             }
         } else {
-            demoLevelPct -= drainRate;
+            demoLevelPct -= drainThisTick;
         }
         if (demoLevelPct > 100f) demoLevelPct = 100f;
         if (demoLevelPct < 0f) demoLevelPct = 0f;
@@ -277,7 +303,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
         t.smartActive = aiOn;
         t.volumeLiters = settings.computeVolumeLiters(levelMm);
         lastTelemetry = t;
-        DepletionAlertEngine.getInstance(appContext).onTelemetry(t, settings, smartMgr);
+        DepletionAlertEngine.getInstance(appContext).onTelemetry(t, settings, smartMgr, demoSimClockMs);
 
         // Also update Diagnostics & Status so all tabs show live demo data
         Diagnostics d = new Diagnostics();
@@ -421,6 +447,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
 
     // Convenience senders
     public void sendPumpOn() {
+        DepletionAlertEngine.getInstance(appContext).markManualPumpOff(false);
         if (demoMode) {
             demoAutoMode = false;
             if (demoAlarms == 0) demoPumpOn = true;
@@ -431,6 +458,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
     }
 
     public void sendPumpOff() {
+        DepletionAlertEngine.getInstance(appContext).markManualPumpOff(true);
         if (demoMode) {
             demoAutoMode = false;
             demoPumpOn = false;
@@ -441,6 +469,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
     }
 
     public void sendPumpAuto() {
+        DepletionAlertEngine.getInstance(appContext).markManualPumpOff(false);
         if (demoMode) {
             demoAutoMode = true;
             emitDemoTick();
