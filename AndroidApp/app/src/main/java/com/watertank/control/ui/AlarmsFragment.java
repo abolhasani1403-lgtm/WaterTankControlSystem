@@ -66,6 +66,12 @@ public class AlarmsFragment extends Fragment implements BLEConnectionManager.Dat
         return v;
     }
 
+    public void applyRoleUi() {
+        if (btnClear != null && isAdded()) {
+            btnClear.setVisibility(AuthManager.getInstance(requireContext()).isAdmin() ? View.VISIBLE : View.GONE);
+        }
+    }
+
     @Override
     public void onResume() {
         super.onResume();

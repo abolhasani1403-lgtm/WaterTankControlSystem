@@ -24,6 +24,7 @@ import com.watertank.control.R;
 import com.watertank.control.ble.BLEConnectionManager;
 import com.watertank.control.ble.BLEManager;
 import com.watertank.control.util.AuthManager;
+import com.watertank.control.util.Constants;
 import android.app.AlertDialog;
 import android.text.InputType;
 import android.view.Menu;
@@ -64,6 +65,7 @@ public class MainActivity extends AppCompatActivity {
 
         toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
+        toolbar.setSubtitle(getString(R.string.developer_name) + "  •  v" + Constants.APP_VERSION);
 
         bottomNav = findViewById(R.id.bottom_nav);
         bottomNav.setOnItemSelectedListener(item -> {
@@ -165,20 +167,29 @@ public class MainActivity extends AppCompatActivity {
     private void applyRoleUi() {
         boolean isAdmin = AuthManager.getInstance(this).isAdmin();
         if (bottomNav != null) {
-            bottomNav.setVisibility(isAdmin ? android.view.View.VISIBLE : android.view.View.GONE);
-            if (isAdmin) {
-                Menu m = bottomNav.getMenu();
-                MenuItem settingsItem = m.findItem(R.id.nav_settings);
-                MenuItem smartItem = m.findItem(R.id.nav_smart_ai);
-                if (settingsItem != null) settingsItem.setVisible(true);
-                if (smartItem != null) smartItem.setVisible(true);
-            } else if (bottomNav.getSelectedItemId() != R.id.nav_dashboard) {
+            bottomNav.setVisibility(android.view.View.VISIBLE);
+            Menu m = bottomNav.getMenu();
+            MenuItem dashItem = m.findItem(R.id.nav_dashboard);
+            MenuItem alarmsItem = m.findItem(R.id.nav_alarms);
+            MenuItem settingsItem = m.findItem(R.id.nav_settings);
+            MenuItem diagItem = m.findItem(R.id.nav_diagnostics);
+            MenuItem smartItem = m.findItem(R.id.nav_smart_ai);
+            if (dashItem != null) dashItem.setVisible(true);
+            if (alarmsItem != null) alarmsItem.setVisible(true);
+            if (settingsItem != null) settingsItem.setVisible(isAdmin);
+            if (diagItem != null) diagItem.setVisible(isAdmin);
+            if (smartItem != null) smartItem.setVisible(isAdmin);
+
+            int sel = bottomNav.getSelectedItemId();
+            if (!isAdmin && sel != R.id.nav_dashboard && sel != R.id.nav_alarms) {
                 bottomNav.setSelectedItemId(R.id.nav_dashboard);
             }
         }
         Fragment current = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
         if (current instanceof DashboardFragment) {
             ((DashboardFragment) current).applyRoleUi();
+        } else if (current instanceof AlarmsFragment) {
+            ((AlarmsFragment) current).applyRoleUi();
         }
         invalidateOptionsMenu();
     }
