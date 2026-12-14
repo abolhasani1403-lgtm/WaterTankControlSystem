@@ -112,6 +112,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
         demoAlarms = 0;
         demoStartMs = System.currentTimeMillis();
         demoTickCount = 0;
+        DepletionAlertEngine.getInstance(appContext).resetSession();
 
         for (DataListener l : new ArrayList<>(listeners)) {
             l.onConnectionStateChanged(BLEManager.State.READY);
