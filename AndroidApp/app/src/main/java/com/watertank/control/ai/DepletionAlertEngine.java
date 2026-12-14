@@ -266,13 +266,6 @@ public class DepletionAlertEngine {
         if (cutActive && isCutNow) {
             String eta = formatMultiHourEta(pct, activeHour, instDrain, smartMgr);
             if (pct > 50f) {
-                if (pct <= threshold1Pct && highestStageSent < 1) {
-                    highestStageSent = 1;
-                    dispatchSmartAlert(smartMgr, "یادآوری صرفه‌جویی آب",
-                            "Water cut ongoing, tank >50%. Write 1-2 simple Persian sentences asking residents to conserve water. Do NOT mention percentage or liters.",
-                            "آب ورودی همچنان قطع است و ذخیره مخزن رو به کاهش است؛ لطفاً در مصرف صرفه‌جویی کنید.",
-                            true, false);
-                }
                 return;
             }
 
@@ -337,16 +330,7 @@ public class DepletionAlertEngine {
                 }
             } else {
                 // Pump is OFF and level is dropping
-                if (pct > 50f) {
-                    if (!sentAbove50SmartHint && (nowMs - lastAbove50HintMs) > REMINDER_COOLDOWN_MS) {
-                        sentAbove50SmartHint = true;
-                        lastAbove50HintMs = nowMs;
-                        dispatchSmartAlert(smartMgr, "توصیه صرفه‌جویی آب",
-                                "Tank is dropping while >50%. Write 1-2 polite, simple Persian sentences asking residents to conserve water. Do NOT mention percentage, liters, or technical terms.",
-                                "ذخیره آب ساختمان رو به کاهش است؛ لطفاً با توجه به ساعات مصرف، در مصرف آب صرفه‌جویی فرمایید.",
-                                true, false);
-                    }
-                } else {
+                if (pct <= 50f) {
                     if (pct <= 10f && !sentLevel10) {
                         sentLevel10 = true;
                         dispatchSmartAlert(smartMgr, "هشدار فوری: زیر ۱۰٪",
