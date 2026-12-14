@@ -23,6 +23,7 @@ import com.watertank.control.ble.BLEConnectionManager;
 import com.watertank.control.ble.BLEManager;
 import com.watertank.control.model.AppSettings;
 import com.watertank.control.util.JsonParser;
+import com.watertank.control.util.AuthManager;
 import com.watertank.control.util.SettingsStorage;
 
 /**

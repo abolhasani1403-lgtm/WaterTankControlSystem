@@ -83,6 +83,7 @@ public final class Constants {
     public static final String PREF_NRF_CHANNEL = "nrf_channel";
     public static final String PREF_REQUIRE_BOTH = "require_both_agree";
     public static final String PREF_AUTO_CONTROL = "auto_control";
+    public static final String PREF_FLOW_SENSOR_ENABLED = "flow_sensor_enabled";
     public static final String PREF_US_ENABLED = "us_enabled";
     public static final String PREF_US_MIN_DIST = "us_min_dist_mm";
     public static final String PREF_US_MAX_DIST = "us_max_dist_mm";
