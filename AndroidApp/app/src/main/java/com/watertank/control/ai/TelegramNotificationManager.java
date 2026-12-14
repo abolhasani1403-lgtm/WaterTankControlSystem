@@ -106,8 +106,18 @@ public class TelegramNotificationManager {
     }
 
     public void sendAlert(String title, String messageFa, SendCallback cb) {
+        sendAlert(title, messageFa, true, cb);
+    }
+
+    public void sendAlert(String title, String messageFa, boolean sendToTelegram, SendCallback cb) {
         if (phoneNotifyEnabled) {
             showLocalNotification(title, messageFa);
+        }
+        if (!sendToTelegram) {
+            if (cb != null) {
+                mainHandler.post(() -> cb.onResult(true, "هشدار مدیریتی روی گوشی نمایش داده شد"));
+            }
+            return;
         }
         if (!telegramEnabled || botToken.trim().isEmpty() || chatId.trim().isEmpty()) {
             if (cb != null) {
