@@ -501,6 +501,7 @@
 
         <!-- Status grid: sleek rounded 2-column tiles (fixes RTL spacing) -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardEquipmentStatus"
             style="@style/Widget.WaterTank.CardView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

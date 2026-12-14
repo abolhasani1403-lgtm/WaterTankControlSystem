@@ -145,9 +145,11 @@ public class MainActivity extends AppCompatActivity {
                 .setPositiveButton("ورود", (d, w) -> {
                     if (spRole.getSelectedItemPosition() == 1) {
                         String pw = etPin.getText() != null ? etPin.getText().toString().trim() : "";
-                        if (AuthManager.getInstance(this).verifyPassword(pw)) {
-                            AuthManager.getInstance(this).setAdmin(true);
-                            Toast.makeText(this, "ورود موفق — حالت ادمین فعال شد", Toast.LENGTH_SHORT).show();
+                        if (AuthManager.getInstance(this).loginWithPassword(pw)) {
+                            boolean isM = AuthManager.getInstance(this).isMasterAdmin();
+                            Toast.makeText(this,
+                                    isM ? "ورود موفق — حالت مادر فعال شد" : "ورود موفق — حالت ادمین فعال شد",
+                                    Toast.LENGTH_SHORT).show();
                         } else {
                             AuthManager.getInstance(this).setAdmin(false);
                             Toast.makeText(this, "رمز اشتباه است — ورود در حالت کاربر عادی", Toast.LENGTH_LONG).show();
@@ -183,8 +185,11 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        boolean isAdmin = AuthManager.getInstance(this).isAdmin();
-        MenuItem item = menu.add(0, 1001, 0, isAdmin ? "حالت: ادمین (خروج)" : "ورود ادمین");
+        AuthManager am = AuthManager.getInstance(this);
+        boolean isAdmin = am.isAdmin();
+        boolean isMaster = am.isMasterAdmin();
+        String label = isMaster ? "ورود مادر (خروج)" : (isAdmin ? "حالت: ادمین (خروج)" : "ورود ادمین");
+        MenuItem item = menu.add(0, 1001, 0, label);
         item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
         return true;
     }
