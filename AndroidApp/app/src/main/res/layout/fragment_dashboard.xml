@@ -243,6 +243,7 @@
 
                 <!-- System state display -->
                 <LinearLayout
+                    android:layoutDirection="rtl"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
@@ -278,6 +279,7 @@
 
                 <!-- BLE state -->
                 <LinearLayout
+                    android:layoutDirection="rtl"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
@@ -313,6 +315,7 @@
 
                 <!-- NRF state -->
                 <LinearLayout
+                    android:layoutDirection="rtl"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
@@ -348,6 +351,7 @@
 
                 <!-- Pump state -->
                 <LinearLayout
+                    android:layoutDirection="rtl"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"

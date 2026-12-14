@@ -6,6 +6,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
+import android.widget.Spinner;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -109,29 +112,49 @@ public class MainActivity extends AppCompatActivity {
         int pad = Math.round(20 * getResources().getDisplayMetrics().density);
         box.setPadding(pad, pad / 2, pad, 0);
 
+        final Spinner spRole = new Spinner(this);
+        String[] roles = new String[]{"کاربر عادی (فقط نمایش)", "ادمین (دسترسی کامل)"};
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_dropdown_item, roles);
+        spRole.setAdapter(adapter);
+        box.addView(spRole);
+
         final EditText etPin = new EditText(this);
-        etPin.setHint("رمز ادمین (۴ رقمی یا رمز مادر)");
+        etPin.setHint("رمز عبور ادمین");
         etPin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        etPin.setVisibility(android.view.View.GONE);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = Math.round(12 * getResources().getDisplayMetrics().density);
+        etPin.setLayoutParams(lp);
         box.addView(etPin);
 
+        spRole.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, android.view.View view, int position, long id) {
+                etPin.setVisibility(position == 1 ? android.view.View.VISIBLE : android.view.View.GONE);
+            }
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
         new AlertDialog.Builder(this)
-                .setTitle("انتخاب حالت ورود")
-                .setMessage("برای دسترسی کامل (تنظیمات، دمو و کنترل پمپ) رمز ادمین را وارد کنید؛ در غیر این صورت وارد حالت نمایش کاربر عادی می‌شوید.")
+                .setTitle("ورود به سیستم")
+                .setMessage("نوع کاربری را انتخاب کنید:")
                 .setView(box)
                 .setCancelable(false)
-                .setPositiveButton("ورود به عنوان ادمین", (d, w) -> {
-                    String pw = etPin.getText() != null ? etPin.getText().toString().trim() : "";
-                    if (AuthManager.getInstance(this).verifyPassword(pw)) {
-                        AuthManager.getInstance(this).setAdmin(true);
-                        Toast.makeText(this, "ورود موفق — حالت ادمین فعال شد", Toast.LENGTH_SHORT).show();
+                .setPositiveButton("ورود", (d, w) -> {
+                    if (spRole.getSelectedItemPosition() == 1) {
+                        String pw = etPin.getText() != null ? etPin.getText().toString().trim() : "";
+                        if (AuthManager.getInstance(this).verifyPassword(pw)) {
+                            AuthManager.getInstance(this).setAdmin(true);
+                            Toast.makeText(this, "ورود موفق — حالت ادمین فعال شد", Toast.LENGTH_SHORT).show();
+                        } else {
+                            AuthManager.getInstance(this).setAdmin(false);
+                            Toast.makeText(this, "رمز اشتباه است — ورود در حالت کاربر عادی", Toast.LENGTH_LONG).show();
+                        }
                     } else {
                         AuthManager.getInstance(this).setAdmin(false);
-                        Toast.makeText(this, "رمز اشتباه است — ورود در حالت کاربر عادی", Toast.LENGTH_LONG).show();
                     }
-                    applyRoleUi();
-                })
-                .setNegativeButton("کاربر عادی (فقط نمایش)", (d, w) -> {
-                    AuthManager.getInstance(this).setAdmin(false);
                     applyRoleUi();
                 })
                 .show();
