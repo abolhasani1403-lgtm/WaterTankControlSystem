@@ -21,6 +21,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="horizontal"
+                android:layoutDirection="rtl"
                 android:gravity="center_vertical"
                 android:layout_marginBottom="@dimen/spacing_s">
 
@@ -29,6 +30,9 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:gravity="start|center_vertical"
+                    android:textAlignment="viewStart"
+                    android:layout_marginEnd="@dimen/spacing_m"
                     android:text="@string/alarm_title" />
 
                 <com.google.android.material.button.MaterialButton
@@ -36,10 +40,11 @@
                     style="@style/Widget.WaterTank.Button.Outlined"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:layout_marginStart="@dimen/spacing_s"
                     android:minHeight="40dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:paddingHorizontal="14dp"
+                    android:paddingHorizontal="16dp"
                     android:text="@string/action_reset_alarms"
                     android:textSize="12sp" />
             </LinearLayout>
