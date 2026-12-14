@@ -140,14 +140,14 @@ public class MainActivity extends AppCompatActivity {
     private void applyRoleUi() {
         boolean isAdmin = AuthManager.getInstance(this).isAdmin();
         if (bottomNav != null) {
-            Menu m = bottomNav.getMenu();
-            MenuItem settingsItem = m.findItem(R.id.nav_settings);
-            MenuItem smartItem = m.findItem(R.id.nav_smart_ai);
-            if (settingsItem != null) settingsItem.setVisible(isAdmin);
-            if (smartItem != null) smartItem.setVisible(isAdmin);
-
-            int sel = bottomNav.getSelectedItemId();
-            if (!isAdmin && (sel == R.id.nav_settings || sel == R.id.nav_smart_ai)) {
+            bottomNav.setVisibility(isAdmin ? android.view.View.VISIBLE : android.view.View.GONE);
+            if (isAdmin) {
+                Menu m = bottomNav.getMenu();
+                MenuItem settingsItem = m.findItem(R.id.nav_settings);
+                MenuItem smartItem = m.findItem(R.id.nav_smart_ai);
+                if (settingsItem != null) settingsItem.setVisible(true);
+                if (smartItem != null) smartItem.setVisible(true);
+            } else if (bottomNav.getSelectedItemId() != R.id.nav_dashboard) {
                 bottomNav.setSelectedItemId(R.id.nav_dashboard);
             }
         }

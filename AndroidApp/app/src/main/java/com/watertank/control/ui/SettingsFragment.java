@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.switchmaterial.SwitchMaterial;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.textfield.TextInputEditText;
 import com.watertank.control.R;
@@ -32,10 +33,11 @@ public class SettingsFragment extends Fragment {
 
     private MaterialButtonToggleGroup toggleMode;
     private CheckBox cbRequireBoth, cbAutoControl, cbPumpActiveHigh, cbEnableWatchdog, cbUsEnabled, cbUsAlarmEnabled;
+    private SwitchMaterial cbFlowSensorEnabled;
     private TextInputEditText etTankHeight, etTankDiameter, etSensorOffset, etFullDist;
     private TextInputEditText etOffset, etCalibration, etLowLevel, etHighLevel;
     private TextInputEditText etFlowCheck, etRetryMin, etFlowPulse, etNrfTimeout, etNrfChannel;
-    private TextInputEditText etUsMinDist, etUsMaxDist, etUsAlarmLowPct, etUsAlarmHighPct, etHallHighDist;
+    private TextInputEditText etUsMinDist, etUsMaxDist, etUsAlarmLowPct, etUsAlarmHighPct, etHallHighDist, etNewAdminPin;
     private TextView tvHallLowDistInfo;
     private MaterialButton btnApply, btnChangeAdminPin;
     private AppSettings settings;
@@ -59,6 +61,7 @@ public class SettingsFragment extends Fragment {
         cbEnableWatchdog = v.findViewById(R.id.cbEnableWatchdog);
         cbUsEnabled = v.findViewById(R.id.cbUsEnabled);
         cbUsAlarmEnabled = v.findViewById(R.id.cbUsAlarmEnabled);
+        cbFlowSensorEnabled = v.findViewById(R.id.cbFlowSensorEnabled);
 
         etTankHeight = v.findViewById(R.id.etTankHeight);
         etTankDiameter = v.findViewById(R.id.etTankDiameter);
@@ -69,6 +72,7 @@ public class SettingsFragment extends Fragment {
         etLowLevel = v.findViewById(R.id.etLowLevel);
         etHighLevel = v.findViewById(R.id.etHighLevel);
         etFlowCheck = v.findViewById(R.id.etFlowCheck);
+        etNewAdminPin = v.findViewById(R.id.etNewAdminPin);
         etRetryMin = v.findViewById(R.id.etRetryMin);
         etFlowPulse = v.findViewById(R.id.etFlowPulse);
         etNrfTimeout = v.findViewById(R.id.etNrfTimeout);

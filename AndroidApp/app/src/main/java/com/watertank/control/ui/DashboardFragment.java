@@ -42,7 +42,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
     private View indicatorPump, indicatorFlow, indicatorFloatLow, indicatorFloatHigh;
     private View indicatorUS, indicatorNRF, indicatorBLE;
     private View indicatorSystemState, indicatorBleState, indicatorNrfState, indicatorPumpState;
-    private View layoutErrorState, cardPumpControl;
+    private View layoutErrorState, cardPumpControl, cardAlarms;
     private MaterialButton btnPumpOn, btnPumpOff, btnPumpAuto, btnEmergencyOff, btnResetAlarms;
     private MaterialButton btnConnect, btnDisconnect, btnDemoMode;
 
@@ -91,6 +91,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         indicatorPumpState = v.findViewById(R.id.indicatorPumpState);
         layoutErrorState = v.findViewById(R.id.layoutErrorState);
         cardPumpControl = v.findViewById(R.id.cardPumpControl);
+        cardAlarms = v.findViewById(R.id.cardAlarms);
 
         btnConnect = v.findViewById(R.id.btnConnect);
         btnDisconnect = v.findViewById(R.id.btnDisconnect);
@@ -168,6 +169,9 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         boolean isAdmin = AuthManager.getInstance(requireContext()).isAdmin();
         if (cardPumpControl != null) {
             cardPumpControl.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
+        }
+        if (cardAlarms != null) {
+            cardAlarms.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
         }
         if (btnDemoMode != null) {
             btnDemoMode.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
