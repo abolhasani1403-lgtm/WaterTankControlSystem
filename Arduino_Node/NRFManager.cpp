@@ -30,7 +30,7 @@ bool NRFManager::begin() {
   _radio.setCRCLength(NRF_CRC_LENGTH);
   _radio.setRetries(NRF_RETRY_DELAY, NRF_RETRY_COUNT);
   _radio.setAutoAck(true);
-  _radio.enableDynamicPayloads();
+  // Fixed 32-byte payload (matches Sender_Arduino_Uno)
   _radio.setPayloadSize(NRF_PAYLOAD_SIZE_CFG);
   _radio.powerUp();
 

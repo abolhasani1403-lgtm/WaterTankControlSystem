@@ -19,10 +19,10 @@
 /* ========================================================================
  *  FIRMWARE VERSION
  * ===================================================================== */
-#define FW_VERSION_MAJOR   1
+#define FW_VERSION_MAJOR   2
 #define FW_VERSION_MINOR   0
 #define FW_VERSION_PATCH   0
-#define FW_VERSION_STRING  "1.0.0"
+#define FW_VERSION_STRING  "2.0.0"
 #define FW_BUILD_DATE      "2026-07-07"
 #define FW_AUTHOR          "Ehsan Abolhasani"
 
@@ -41,8 +41,8 @@
 #define FLOW_DEBOUNCE_US  2000u  // 2ms debounce between pulses
 
 /* NRF24L01 SPI pins (Arduino Pro Mini default SPI: 11,12,13) */
-#define PIN_NRF_CE         (9)    // Digital pin 9
-#define PIN_NRF_CSN        (10)   // Digital pin 10 (SS)
+#define PIN_NRF_CE         (7)    // Digital pin 9
+#define PIN_NRF_CSN        (6)   // Digital pin 10 (SS)
 /* SPI hardware pins (do not change):
  *   SCK  = 13
  *   MOSI = 11
@@ -68,11 +68,11 @@
  *  NRF24L01 RADIO PARAMETERS (must match ESP32)
  * ===================================================================== */
 #define NRF_CHANNEL         76u
-#define NRF_PA_LEVEL        RF24_PA_MAX
+#define NRF_PA_LEVEL        RF24_PA_LOW
 #define NRF_DATA_RATE       RF24_1MBPS
 #define NRF_CRC_LENGTH      RF24_CRC_16
 #define NRF_PIPE_ADDR_LEN   5u
-#define NRF_READ_PIPE_NUM   0u
+#define NRF_READ_PIPE_NUM   1u
 #define NRF_WRITE_PIPE_NUM  1u
 
 /* Note: P0 and P1 are swapped compared to ESP32 (we read on P1, write to P0) */

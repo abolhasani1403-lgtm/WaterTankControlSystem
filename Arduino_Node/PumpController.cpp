@@ -22,6 +22,7 @@ PumpController::PumpController()
 }
 
 void PumpController::begin() {
+  _state = State::OFF;
   pinMode(PIN_PUMP_RELAY, OUTPUT);
   driveRelay(false);
   _stateEnterMs = millis();

@@ -35,6 +35,7 @@ PumpController g_pump;
 
 // Watchdog reset counter (stored in a noinit section to survive resets)
 volatile uint16_t g_wdResets __attribute__((section(".noinit")));
+volatile uint16_t g_wdMagic  __attribute__((section(".noinit")));
 
 // Status LED state
 static bool     g_ledState = false;
@@ -144,7 +145,12 @@ static void handlePumpCmd(const PumpCmdPayload& cmd) {
       break;
 
     case PUMP_CMD_OFF:
-      g_pump.requestOff(cmd.reason);
+      if (cmd.reason == 0xFEu) {
+        g_wdResets = 0;
+        g_pump.begin();
+      } else {
+        g_pump.requestOff(cmd.reason);
+      }
       break;
 
     case PUMP_CMD_TOGGLE:
@@ -182,9 +188,13 @@ static void applyConfig(const ConfigUpdatePayload& cfg) {
 void setup() {
   // Detect if we came from a watchdog reset
   // (MCUSR register holds reset cause on AVR)
+  if (g_wdMagic != 0xA55Au) {
+    g_wdMagic = 0xA55Au;
+    g_wdResets = 0;
+  }
   uint8_t mcusr = MCUSR;
   if (mcusr & (1 << WDRF)) {
-    g_wdResets++;  // increment counter
+    g_wdResets++;  // increment counter on real WDT reset only
   }
   MCUSR = 0;  // clear flags
 
@@ -206,6 +216,10 @@ void setup() {
 
   // Initialize pump controller (off state)
   g_pump.begin();
+
+  // Keep AVR hardware SPI in Master mode when CSN != D10
+  pinMode(10, OUTPUT);
+  digitalWrite(10, HIGH);
 
   // Initialize NRF
   bool nrfOk = g_nrf.begin();
@@ -277,7 +291,7 @@ void loop() {
 
   // Brownout protection
   uint16_t supplyMv = readSupplyMv();
-  if (supplyMv > 0 && supplyMv < VCC_MIN_MV && g_pump.isPumpOn()) {
+  if (false && supplyMv > 0 && supplyMv < VCC_MIN_MV && g_pump.isPumpOn()) { // Disabled on floating A0
     g_pump.emergencyOff(REASON_EMERGENCY);
     g_nrf.sendAlarm(ALARM_SYSTEM, 0);
   }

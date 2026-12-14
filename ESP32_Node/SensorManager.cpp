@@ -75,9 +75,11 @@ void SensorManager::update() {
     _ultrasonicMm = dist;
     _usValid = true;
     _lastValidUsMs = now;
+    _sensorFailFlags &= ~ALARM_ULTRASONIC_BAD;
   } else {
     _failedUsReadings++;
     if (now - _lastValidUsMs > SENSOR_INVALID_TIMEOUT) {
+      _ultrasonicMm = 0;
       _usValid = false;
       if (_mode == SENSOR_MODE_ULTRASONIC || _mode == SENSOR_MODE_HYBRID) {
         _sensorFailFlags |= ALARM_ULTRASONIC_BAD;
@@ -150,9 +152,11 @@ void SensorManager::readFloats() {
 }
 
 void SensorManager::computeLevel() {
-  // Compute water level (mm) and percentage
-  // Level = (sensor_to_empty - current_distance) where sensor_to_empty = tankHeight + sensorOffset
-  uint16_t sensorToEmptyMm = _tankHeightMm + _sensorOffsetMm;
+  // _sensorOffsetMm is total distance from ultrasonic sensor to tank floor (e.g. 200cm)
+  // _fullDistMm is distance from ultrasonic sensor to 100% full water (e.g. 30cm)
+  uint16_t sensorToEmptyMm = (_sensorOffsetMm > 0) ? _sensorOffsetMm : _tankHeightMm;
+  uint16_t usableSpanMm = (sensorToEmptyMm > _fullDistMm) ? (sensorToEmptyMm - _fullDistMm) : _tankHeightMm;
+  if (usableSpanMm == 0) usableSpanMm = 1;
 
   uint16_t levelMm = 0;
   uint8_t  pct = 255;
@@ -165,9 +169,9 @@ void SensorManager::computeLevel() {
                    + static_cast<int32_t>(_offsetMm);
         lv = static_cast<int32_t>(lv * _calibration);
         if (lv < 0) lv = 0;
-        if (lv > _tankHeightMm) lv = _tankHeightMm;
+        if (lv > usableSpanMm) lv = usableSpanMm;
         levelMm = static_cast<uint16_t>(lv);
-        pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / _tankHeightMm);
+        pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / usableSpanMm);
       }
       break;
     }
@@ -206,14 +210,14 @@ void SensorManager::computeLevel() {
                    + static_cast<int32_t>(_offsetMm);
         lv = static_cast<int32_t>(lv * _calibration);
         if (lv < 0) lv = 0;
-        if (lv > _tankHeightMm) lv = _tankHeightMm;
+        if (lv > usableSpanMm) lv = usableSpanMm;
         levelMm = static_cast<uint16_t>(lv);
-        pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / _tankHeightMm);
+        pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / usableSpanMm);
       } else if (_floatHighState) {
-        levelMm = _tankHeightMm;
+        levelMm = usableSpanMm;
         pct = 100;
       } else if (_floatLowState) {
-        levelMm = _tankHeightMm / 2;
+        levelMm = usableSpanMm / 2;
         pct = 50;
       } else {
         levelMm = 0;
