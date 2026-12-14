@@ -10,13 +10,13 @@ import com.watertank.control.util.Constants;
 import java.util.Locale;
 
 /**
- * Two-Tier Intelligent Alert Engine for a 10-unit residential building:
- * - Immediate Group+Manager announcement when Pump turns OFF (unexpected/manual/fault/power-cut)
- *   or when Water Intake is cut off. (Full-tank pump stop stays Manager-Only.)
- * - While level is DROPPING and > 50%: sends smart conservation reminder WITHOUT revealing tank level (% or liters).
- * - Once level reaches <= 50% and continues dropping: sends full detailed alerts (%, liters, ETA, 50%/30%/10%,
- *   configured thresholds, and 3-stage water cut-off alerts).
- * - Manager-Only alerts: full-tank stop, slow fill while rising, high/overflow threshold, water restored.
+ * Clean, Low-Noise Two-Tier Alert Engine for a 10-unit residential building:
+ * - Manager-Only (Phone Notification + AlarmHistory):
+ *     Full-tank pump stop, slow fill while rising, high/overflow threshold, water restored.
+ * - Residents Telegram Group + Manager (High-signal, zero-jargon, no liter volumes):
+ *     1) Pump OFF (non-full) or Water Intake Cut-Off -> 1 clear notice.
+ *     2) Dropping while > 50% -> 1 polite saving reminder (no level/percentage mentioned).
+ *     3) Dropping <= 50%, <= 30%, <= 10% -> 1 simple message per milestone with ~ETA remaining (no liters, no jargon).
  *
  * Author: Ehsan Abolhasani (احسان ابوالحسنی)
  */
@@ -28,7 +28,6 @@ public class DepletionAlertEngine {
     // Water cut-off 3-stage state
     private boolean cutActive = false;
     private float cutStartPct = 0f;
-    private double cutStartLiters = 0.0;
     private long cutStartMs = 0L;
     private float threshold1Pct = 0f;
     private float threshold2Pct = 0f;
@@ -44,27 +43,20 @@ public class DepletionAlertEngine {
     private float netRatePctPerHour = 0f; // + = filling, - = draining
     private boolean rateMeasured = false;
 
-    // Anti-spam flags & cooldowns
-    private static final long COOLDOWN_MS = 15L * 60L * 1000L; // 15 minutes
+    // Anti-spam flags & long cooldowns to prevent alert fatigue
+    private static final long REMINDER_COOLDOWN_MS = 45L * 60L * 1000L; // 45 minutes
+    private static final long MANAGER_COOLDOWN_MS = 30L * 60L * 1000L;  // 30 minutes
     private boolean sentAbove50SmartHint = false;
     private long lastAbove50HintMs = 0L;
-    private boolean sentDropStartedBelow50 = false;
-    private long lastDropAlertMs = 0L;
     private boolean sentLevel50 = false;
     private boolean sentLevel30 = false;
     private boolean sentLevel10 = false;
 
-    private boolean sentConfiguredLow = false;
-    private boolean sentUsLow = false;
     private boolean sentUsHigh = false;
-    private boolean sentSmartMin = false;
-
     private long lastSlowFillAlertMs = 0L;
     private long lastPreOutageAlertMs = 0L;
-    private long lastSpikeAlertMs = 0L;
 
     private float lastPct = 100f;
-    private double lastLiters = 0.0;
     private float lastDrainRatePctPerHour = 8f;
 
     private DepletionAlertEngine(Context ctx) {
@@ -83,7 +75,6 @@ public class DepletionAlertEngine {
     public synchronized void resetSession() {
         cutActive = false;
         cutStartPct = 0f;
-        cutStartLiters = 0.0;
         cutStartMs = 0L;
         threshold1Pct = 0f;
         threshold2Pct = 0f;
@@ -99,20 +90,13 @@ public class DepletionAlertEngine {
 
         sentAbove50SmartHint = false;
         lastAbove50HintMs = 0L;
-        sentDropStartedBelow50 = false;
-        lastDropAlertMs = 0L;
         sentLevel50 = false;
         sentLevel30 = false;
         sentLevel10 = false;
 
-        sentConfiguredLow = false;
-        sentUsLow = false;
         sentUsHigh = false;
-        sentSmartMin = false;
-
         lastSlowFillAlertMs = 0L;
         lastPreOutageAlertMs = 0L;
-        lastSpikeAlertMs = 0L;
     }
 
     public synchronized void onTelemetry(Telemetry t, AppSettings settings, SmartScheduleManager smartMgr) {
@@ -123,12 +107,9 @@ public class DepletionAlertEngine {
         boolean isCutNow = smartMgr.isWaterCutAt(activeHour) || !t.intakeWaterOk;
         boolean powerCutNow = smartMgr.isPowerCutAt(activeHour);
         float pct = t.levelPct;
-        double liters = t.volumeLiters > 0 ? t.volumeLiters : settings.computeVolumeLiters(t.levelMm);
-
         lastPct = pct;
-        lastLiters = liters;
 
-        // ---- 1) Detect pump OFF transition & announce immediately ----
+        // ---- 1) Detect pump OFF transition ----
         if (!pumpStateInitialized) {
             pumpStateInitialized = true;
             lastPumpState = t.pumpState;
@@ -150,17 +131,13 @@ public class DepletionAlertEngine {
                         && !powerCutNow && !isCutNow;
 
                 if (isFullStop) {
-                    String fallback = String.format(Locale.US,
-                            "پمپ مخزن پس از پر شدن کامل خاموش شد (%s).", reason);
                     dispatchSmartAlert(smartMgr, "مدیریت: خاموشی پمپ (مخزن پر شد)",
-                            "Pump stopped because tank is full. Manager-only notice.",
-                            fallback, false, false);
+                            "Manager-only notice: pump stopped because tank is full. Keep it 1 short Persian sentence.",
+                            "پمپ مخزن پس از پر شدن کامل خاموش شد.", false, false);
                 } else {
-                    String fallback = String.format(Locale.US,
-                            "توجه: پمپ آب ساختمان خاموش شد (%s).\nلطفاً تا وصل مجدد پمپ، در مصرف آب صرفه‌جویی فرمایید.",
-                            reason);
-                    dispatchSmartAlert(smartMgr, "اعلان خاموش شدن پمپ",
-                            "Pump turned OFF (" + reason + "). Do NOT mention tank percentage or liters. Ask residents to conserve water.",
+                    String fallback = "توجه: پمپ آب ساختمان خاموش شد (" + reason + ").\nلطفاً تا وصل مجدد در مصرف آب صرفه‌جویی کنید.";
+                    dispatchSmartAlert(smartMgr, "خاموش شدن پمپ آب",
+                            "Pump turned OFF (" + reason + "). Write 1-2 simple Persian sentences asking residents to save water. Do NOT mention percentage, liters, or technical threshold names.",
                             fallback, true, true);
                 }
             }
@@ -187,21 +164,12 @@ public class DepletionAlertEngine {
         boolean isDropping = rateMeasured && netRatePctPerHour < -0.5f;
 
         // Reset hysteresis flags when tank recovers
-        if (pct >= 58f) {
-            sentLevel50 = false;
-            sentDropStartedBelow50 = false;
-        }
+        if (pct >= 58f) sentLevel50 = false;
         if (pct >= 38f) sentLevel30 = false;
         if (pct >= 18f) sentLevel10 = false;
-        if (pct >= settings.lowLevelPct + 6) sentConfiguredLow = false;
-        if (pct >= settings.usAlarmLowPct + 6) sentUsLow = false;
         if (pct <= settings.usAlarmHighPct - 5) sentUsHigh = false;
-        if (smartMgr.isAiEnabled() && pct >= smartMgr.getMinPctForHour(activeHour) + 6) {
-            sentSmartMin = false;
-        }
         if (rateMeasured && netRatePctPerHour >= 0.5f) {
             sentAbove50SmartHint = false;
-            sentDropStartedBelow50 = false;
         }
 
         // Estimate drain rate for ETA
@@ -220,14 +188,19 @@ public class DepletionAlertEngine {
             lastDrainRatePctPerHour = emaRate;
         }
 
-        // ---- 3) Threshold Checks: Low thresholds ONLY when dropping AND <= 50%; High threshold (Manager-Only) ----
-        checkThresholdBreaches(t, settings, smartMgr, activeHour, pct, liters, isDropping);
+        // Manager-only overflow notice
+        if (settings.usAlarmEnabled && pct >= settings.usAlarmHighPct && !sentUsHigh) {
+            sentUsHigh = true;
+            dispatchSmartAlert(smartMgr, "مدیریت: رسیدن به حد بالای مخزن",
+                    "Manager-only notice: tank reached high level (" + (int) pct + "%). 1 short Persian sentence.",
+                    String.format(Locale.US, "سطح مخزن به %.0f%% رسید (حد بالا).", pct),
+                    false, true);
+        }
 
-        // ---- 4) Case A: Water cut-off active -> Announce cut-off, then smart hint >50% / detailed stages <=50% ----
+        // ---- 3) Case A: Water cut-off active ----
         if (isCutNow && !cutActive) {
             cutActive = true;
             cutStartPct = Math.max(10f, pct);
-            cutStartLiters = liters;
             cutStartMs = now;
 
             float usableSpan = Math.max(0f, cutStartPct - 10f);
@@ -237,70 +210,54 @@ public class DepletionAlertEngine {
             highestStageSent = 0;
 
             if (pct > 50f) {
-                String fallback = "آب ورودی به مخزن ساختمان (۱۰ واحد) قطع شد.\n"
-                        + "با توجه به الگوی مصرف هوشمند این ساعت، لطفاً در مصرف آب صرفه‌جویی فرمایید تا ذخیره مخزن حفظ شود.";
                 dispatchSmartAlert(smartMgr, "اعلان قطعی آب ورودی",
-                        "Water intake stopped while level is above 50%. Do NOT mention tank percentage or liters. Ask residents to conserve water based on smart schedule.",
-                        fallback, true, false);
+                        "Water intake stopped while tank is >50%. Write 1-2 simple Persian sentences asking residents to conserve water. Do NOT mention tank percentage, liters, or technical terms.",
+                        "آب ورودی ساختمان قطع شده است؛ لطفاً در مصرف آب صرفه‌جویی فرمایید.",
+                        true, false);
             } else {
-                String eta = formatEtaToEmpty(pct, lastDrainRatePctPerHour);
+                String eta = formatApproxEta(pct, lastDrainRatePctPerHour);
                 String fallback = String.format(Locale.US,
-                        "آب ورودی به مخزن ساختمان (۱۰ واحد) قطع شد.\n"
-                        + "موجودی فعلی: %.0f%% (حدود %.0f لیتر) | زمان تا اتمام (۱۰%%): %s\n"
-                        + "لطفاً در مصرف آب صرفه‌جویی فرمایید.",
-                        cutStartPct, cutStartLiters, eta);
+                        "آب ورودی ساختمان قطع شده و ذخیره مخزن زیر %d درصد است (حدود %s دیگر دوام می‌آورد).\nلطفاً در مصرف آب صرفه‌جویی کنید.",
+                        pct <= 30f ? 30 : 50, eta);
                 dispatchSmartAlert(smartMgr, "اعلان قطعی آب ورودی",
-                        "Water intake stopped. Level=" + (int) pct + "%, Liters=" + Math.round(liters) + ", ETA_to_10pct=" + eta,
-                        fallback, true, false);
+                        "Water intake stopped, tank at " + (int) pct + "%, approx " + eta + " remaining. Write 1-2 simple Persian sentences without mentioning liters or technical terms.",
+                        fallback, true, true);
             }
             return;
         }
 
         if (cutActive && isCutNow) {
             if (pct > 50f) {
-                // Above 50% during cut-off: smart saving reminder WITHOUT revealing tank level
                 if (pct <= threshold1Pct && highestStageSent < 1) {
                     highestStageSent = 1;
-                    String phase = smartMgr.getPhaseNameForHour(activeHour);
-                    String fallback = String.format(Locale.US,
-                            "یادآوری هوشمند (%s): آب ورودی همچنان قطع است و ذخیره مخزن رو به کاهش است.\n"
-                            + "لطفاً مصرف آب را به حداقل برسانید.", phase);
-                    dispatchSmartAlert(smartMgr, "یادآوری هوشمند صرفه‌جویی آب",
-                            "Water cut ongoing, tank dropping but still >50%, phase=" + phase
-                            + ". Do NOT mention tank percentage or liters. Ask residents to reduce usage.",
-                            fallback, true, false);
+                    dispatchSmartAlert(smartMgr, "یادآوری صرفه‌جویی آب",
+                            "Water cut ongoing, tank dropping but >50%. Write 1-2 simple Persian sentences asking residents to conserve water. Do NOT mention percentage or liters.",
+                            "آب ورودی همچنان قطع است و ذخیره مخزن رو به کاهش است؛ لطفاً در مصرف صرفه‌جویی کنید.",
+                            true, false);
                 }
                 return;
             }
 
-            // <= 50%: full detailed stages just like before
+            // <= 50%: simple milestone messages with approx ETA (no liters, no stage jargon)
             if (pct <= 10f && highestStageSent < 3) {
                 highestStageSent = 3;
-                String fallback = String.format(Locale.US,
-                        "موجودی آب مخزن به زیر ۱۰%% (%.0f لیتر) رسید و عملاً خالی است!\n"
-                        + "برای جلوگیری از آسیب به پمپ‌های طبقات، مصرف آب را متوقف کنید.", liters);
-                dispatchSmartAlert(smartMgr, "اتمام موجودی آب مخزن (زیر ۱۰٪)",
-                        "Tank empty <=10%, Liters=" + Math.round(liters) + ". Ask 10 units to stop usage.",
-                        fallback, true, true);
-            } else if (pct <= threshold2Pct && highestStageSent < 2) {
+                dispatchSmartAlert(smartMgr, "اتمام آب مخزن (زیر ۱۰٪)",
+                        "Tank empty <=10%. Write 1-2 urgent simple Persian sentences asking residents to stop water usage. No liters.",
+                        "آب مخزن به زیر ۱۰ درصد رسیده و رو به اتمام است! برای جلوگیری از آسیب به پمپ‌ها، مصرف آب را متوقف کنید.",
+                        true, true);
+            } else if (pct <= Math.min(30f, threshold2Pct) && highestStageSent < 2) {
                 highestStageSent = 2;
-                String eta = formatEtaToEmpty(pct, lastDrainRatePctPerHour);
-                String fallback = String.format(Locale.US,
-                        "دو-سوم آب ذخیره مخزن مصرف شد (مرحله ۲ از ۳).\n"
-                        + "موجودی: %.0f%% (%.0f لیتر) | زمان تا ۱۰%%: %s. مصارف غیرضروری را متوقف کنید.",
-                        pct, liters, eta);
-                dispatchSmartAlert(smartMgr, "هشدار جدی مصرف آب (دو-سوم مصرف شد)",
-                        "2/3 of reserve consumed. Level=" + (int) pct + "%, Liters=" + Math.round(liters) + ", ETA=" + eta,
+                String eta = formatApproxEta(pct, lastDrainRatePctPerHour);
+                String fallback = "هشدار: ذخیره آب مخزن به زیر ۳۰ درصد رسیده و با مصرف فعلی حدود " + eta + " دیگر باقی مانده است.\nلطفاً مصارف غیرضروری را متوقف کنید.";
+                dispatchSmartAlert(smartMgr, "هشدار کاهش آب به زیر ۳۰٪",
+                        "Tank below 30%, approx " + eta + " left. Write 1-2 simple Persian sentences. No liters, no jargon.",
                         fallback, true, true);
-            } else if ((pct <= threshold1Pct || pct <= 50f) && highestStageSent < 1) {
+            } else if (pct <= 50f && highestStageSent < 1) {
                 highestStageSent = 1;
-                String eta = formatEtaToEmpty(pct, lastDrainRatePctPerHour);
-                String fallback = String.format(Locale.US,
-                        "یک-سوم آب ذخیره مخزن مصرف شد (مرحله ۱ از ۳).\n"
-                        + "موجودی: %.0f%% (%.0f لیتر) | زمان تا ۱۰%%: %s. لطفاً مراعات مصرف را بفرمایید.",
-                        pct, liters, eta);
-                dispatchSmartAlert(smartMgr, "یادآوری صرفه‌جویی آب (یک-سوم مصرف شد)",
-                        "1/3 of reserve consumed. Level=" + (int) pct + "%, Liters=" + Math.round(liters) + ", ETA=" + eta,
+                String eta = formatApproxEta(pct, lastDrainRatePctPerHour);
+                String fallback = "توجه: ذخیره آب مخزن به زیر ۵۰ درصد رسیده و با مصرف فعلی حدود " + eta + " دیگر دوام می‌آورد.\nلطفاً در مصرف آب صرفه‌جویی کنید.";
+                dispatchSmartAlert(smartMgr, "کاهش آب مخزن به زیر ۵۰٪",
+                        "Tank below 50%, approx " + eta + " left. Write 1-2 simple Persian sentences. No liters, no jargon.",
                         fallback, true, false);
             }
             return;
@@ -309,185 +266,90 @@ public class DepletionAlertEngine {
         if (!isCutNow && cutActive) {
             cutActive = false;
             highestStageSent = -1;
-            String fallback = String.format(Locale.US,
-                    "آب ورودی شبکه مجدداً وصل شد.\nسطح فعلی مخزن: %.0f%% (%.0f لیتر)%s.",
-                    pct, liters, t.pumpState ? " — پمپ در حال پر کردن مخزن است" : " — پمپ خاموش است");
             dispatchSmartAlert(smartMgr, "مدیریت: وصل مجدد آب ورودی",
-                    "Water intake restored. Level=" + (int) pct + "%, pumpOn=" + t.pumpState,
-                    fallback, false, false);
+                    "Manager-only notice: intake water restored. 1 short Persian sentence.",
+                    String.format(Locale.US, "آب ورودی شبکه مجدداً وصل شد (سطح مخزن: %.0f%%).", pct),
+                    false, false);
             return;
         }
 
-        // ---- 5) Case B: Level is DROPPING ----
+        // ---- 4) Case B: Level is DROPPING (pump OFF or usage > inflow) ----
         if (isDropping) {
             if (pct > 50f) {
-                // Above 50% & dropping -> Smart conservation alert WITHOUT announcing level (% or liters)
-                if (!sentAbove50SmartHint || (now - lastAbove50HintMs) > COOLDOWN_MS) {
+                // Above 50% & dropping -> 1 polite reminder without percentage or liters
+                if (!sentAbove50SmartHint && (now - lastAbove50HintMs) > REMINDER_COOLDOWN_MS) {
                     sentAbove50SmartHint = true;
                     lastAbove50HintMs = now;
-                    String phase = smartMgr.getPhaseNameForHour(activeHour);
-                    String fallback = String.format(Locale.US,
-                            "توصیه هوشمند (%s): با توجه به روند کاهشی ذخیره آب و الگوی مصرف ساختمان، لطفاً در مصرف آب صرفه‌جویی فرمایید.",
-                            phase);
-                    dispatchSmartAlert(smartMgr, "توصیه هوشمند صرفه‌جویی آب",
-                            "Tank level is dropping while >50% (phase=" + phase + ", pumpOn=" + t.pumpState
-                            + "). Do NOT mention any percentage or liter amount. Politely remind 10 units to conserve water.",
-                            fallback, true, false);
+                    dispatchSmartAlert(smartMgr, "توصیه صرفه‌جویی آب",
+                            "Tank is dropping while >50%. Write 1-2 polite, simple Persian sentences asking residents to conserve water. Do NOT mention percentage, liters, or technical terms.",
+                            "ذخیره آب ساختمان رو به کاهش است؛ لطفاً با توجه به ساعات مصرف، در مصرف آب صرفه‌جویی فرمایید.",
+                            true, false);
                 }
             } else {
-                // <= 50% & dropping -> Full detailed alerts just like before
-                String eta = formatEtaToEmpty(pct, Math.abs(netRatePctPerHour));
-                String pumpText = t.pumpState ? "با وجود روشن بودن پمپ" : "در حالی که پمپ خاموش است";
-
-                if (!sentDropStartedBelow50 || (now - lastDropAlertMs) > COOLDOWN_MS) {
-                    sentDropStartedBelow50 = true;
-                    lastDropAlertMs = now;
-                    String fallback = String.format(Locale.US,
-                            "هشدار کاهش سطح مخزن (%s)!\n"
-                            + "موجودی فعلی: %.0f%% (%.0f لیتر) | تخمین زمان تا ۱۰%%: %s.\n"
-                            + "لطفاً در مصرف آب صرفه‌جویی فرمایید.",
-                            pumpText, pct, liters, eta);
-                    dispatchSmartAlert(smartMgr, "کاهش سطح آب مخزن",
-                            "Tank level is dropping below 50% (" + (t.pumpState ? "pump ON" : "pump OFF")
-                            + "). Level=" + (int) pct + "%, netRate="
-                            + String.format(Locale.US, "%.1f%%/h", netRatePctPerHour) + ", ETA=" + eta,
-                            fallback, true, true);
-                }
+                // <= 50% & dropping -> Clean 50% / 30% / 10% milestones ONLY (no extra duplicate messages)
+                String eta = formatApproxEta(pct, Math.abs(netRatePctPerHour));
 
                 if (pct <= 10f && !sentLevel10) {
                     sentLevel10 = true;
-                    String fallback = String.format(Locale.US,
-                            "هشدار بحرانی اتمام آب: سطح مخزن به %.0f%% (%.0f لیتر) رسید (%s)!\n"
-                            + "مصرف آب را فوراً متوقف کنید.",
-                            pct, liters, pumpText);
-                    dispatchSmartAlert(smartMgr, "هشدار بحرانی سطح زیر ۱۰٪",
-                            "Critical level <=10% (" + (t.pumpState ? "pump ON" : "pump OFF") + "). Liters=" + Math.round(liters),
-                            fallback, true, true);
+                    dispatchSmartAlert(smartMgr, "هشدار فوری: زیر ۱۰٪",
+                            "Tank <=10%. Write 1-2 urgent simple Persian sentences asking residents to stop usage immediately. No liters.",
+                            "هشدار فوری: آب مخزن به زیر ۱۰ درصد رسیده و رو به اتمام است! مصرف آب را فوراً متوقف کنید.",
+                            true, true);
                 } else if (pct <= 30f && !sentLevel30) {
                     sentLevel30 = true;
-                    String fallback = String.format(Locale.US,
-                            "هشدار ۳۰%%: %s سطح مخزن به %.0f%% (%.0f لیتر) افت کرد!\n"
-                            + "در صورت ادامه، تا %s دیگر مخزن خالی می‌شود.",
-                            pumpText, pct, liters, eta);
-                    dispatchSmartAlert(smartMgr, "هشدار افت سطح به ۳۰٪",
-                            "Level dropped to <=30% (" + (t.pumpState ? "pump ON" : "pump OFF") + "), ETA=" + eta,
+                    String fallback = "هشدار: ذخیره آب مخزن به زیر ۳۰ درصد رسیده و با مصرف فعلی حدود " + eta + " دیگر دوام می‌آورد.\nلطفاً مصارف غیرضروری را متوقف کنید.";
+                    dispatchSmartAlert(smartMgr, "هشدار: زیر ۳۰ درصد",
+                            "Tank <=30%, approx " + eta + " remaining. Write 1-2 simple Persian sentences. No liters, no jargon.",
                             fallback, true, true);
                 } else if (pct <= 50f && !sentLevel50) {
                     sentLevel50 = true;
-                    String fallback = String.format(Locale.US,
-                            "توجه: %s سطح مخزن به %.0f%% (%.0f لیتر) کاهش یافت.\n"
-                            + "لطفاً برای حفظ ذخیره مخزن، مصرف آب را کاهش دهید.",
-                            pumpText, pct, liters);
-                    dispatchSmartAlert(smartMgr, "کاهش سطح مخزن به ۵۰٪",
-                            "Level fell to <=50% (" + (t.pumpState ? "pump ON" : "pump OFF") + ").",
+                    String fallback = "توجه: ذخیره آب مخزن به زیر ۵۰ درصد رسیده و با مصرف فعلی حدود " + eta + " دیگر دوام می‌آورد.\nلطفاً در مصرف آب صرفه‌جویی کنید.";
+                    dispatchSmartAlert(smartMgr, "کاهش آب به زیر ۵۰ درصد",
+                            "Tank <=50%, approx " + eta + " remaining. Write 1-2 simple Persian sentences. No liters, no jargon.",
                             fallback, true, false);
                 }
             }
         }
 
-        // ---- 6) Case C: Tank is rising slowly (<4%/h) while <50% -> Manager-Only Notice ----
+        // ---- 5) Case C: Tank rising slowly (<4%/h) while <50% -> Manager-Only ----
         if (t.pumpState && !isCutNow && !powerCutNow && pct < 50f
                 && rateMeasured && netRatePctPerHour > 0.05f && netRatePctPerHour < 4.0f
-                && (now - lastSlowFillAlertMs) > COOLDOWN_MS) {
+                && (now - lastSlowFillAlertMs) > MANAGER_COOLDOWN_MS) {
             lastSlowFillAlertMs = now;
-            String fallback = String.format(Locale.US,
-                    "مخزن در حال پر شدن است (%.0f%% / %.0f لیتر) اما سرعت بالا آمدن آب کند است (%.1f%%/ساعت).",
-                    pct, liters, netRatePctPerHour);
             dispatchSmartAlert(smartMgr, "مدیریت: پر شدن کند مخزن",
-                    "Pump is ON and tank is filling slowly (" + String.format(Locale.US, "%.1f%%/h", netRatePctPerHour)
-                    + ") while at " + (int) pct + "%.",
-                    fallback, false, false);
+                    "Manager-only notice: tank filling slowly while below 50%. 1 short Persian sentence.",
+                    String.format(Locale.US, "مخزن در حال پر شدن است (%.0f%%) اما سرعت بالا آمدن آب کم است (%.1f%%/ساعت).", pct, netRatePctPerHour),
+                    false, false);
         }
 
-        // ---- 7) Case D: Upcoming outage within 4h while <=50% & not recovering fast ----
+        // ---- 6) Case D: Upcoming outage within 4h while <=50% & not recovering fast ----
         int hrsToOutage = smartMgr.getHoursUntilNextOutage(activeHour);
         int targetNow = smartMgr.getTargetPctForHour(activeHour);
         boolean notRecoveringFast = !t.pumpState || (rateMeasured && netRatePctPerHour <= 1.0f);
         if (!isCutNow && !powerCutNow && hrsToOutage <= 4 && pct <= 50f && pct < (targetNow - 18)
-                && notRecoveringFast && (now - lastPreOutageAlertMs) > COOLDOWN_MS) {
+                && notRecoveringFast && (now - lastPreOutageAlertMs) > REMINDER_COOLDOWN_MS) {
             lastPreOutageAlertMs = now;
             String outageType = smartMgr.getNextOutageTypeFa(activeHour);
             String fallback = String.format(Locale.US,
-                    "کمبود ذخیره پیش از %s (حدود %d ساعت دیگر)!\n"
-                    + "موجودی فعلی %.0f%% است و تا هدف %d%% فاصله دارد. لطفاً برای پر شدن کامل مخزن قبل از قطعی، مصرف را کم کنید.",
-                    outageType, hrsToOutage, pct, targetNow);
-            dispatchSmartAlert(smartMgr, "هشدار کمبود ذخیره قبل از " + outageType,
-                    outageType + " in " + hrsToOutage + "h, level is " + (int) pct + "% vs target " + targetNow + "%.",
+                    "تا حدود %d ساعت دیگر %s داریم و مخزن زیر ۵۰ درصد است؛ لطفاً برای پر شدن ذخیره، در مصرف صرفه‌جویی کنید.",
+                    hrsToOutage, outageType);
+            dispatchSmartAlert(smartMgr, "یادآوری پیش از " + outageType,
+                    outageType + " in " + hrsToOutage + "h while tank <=50%. Write 1-2 simple Persian sentences. No liters, no jargon.",
                     fallback, true, true);
-        }
-
-        // ---- 8) Case E: Sudden consumption spike (Group only if dropping <=50%, else Manager-Only) ----
-        if (smartMgr.isSpikeBoostActive() && (now - lastSpikeAlertMs) > COOLDOWN_MS) {
-            lastSpikeAlertMs = now;
-            boolean toGroup = isDropping && pct <= 50f;
-            String fallback = "جهش غیرعادی مصرف آب در ساختمان شناسایی شد (" + smartMgr.getLastSpikeInfo()
-                    + "). لطفاً برای حفظ ذخیره مخزن در مصرف دقت فرمایید.";
-            dispatchSmartAlert(smartMgr,
-                    toGroup ? "جهش مصرف غیرعادی در ساختمان" : "مدیریت: جهش مصرف ساختمان",
-                    "Sudden consumption spike detected: " + smartMgr.getLastSpikeInfo(),
-                    fallback, toGroup, toGroup);
-        }
-    }
-
-    private void checkThresholdBreaches(Telemetry t, AppSettings settings, SmartScheduleManager smartMgr,
-                                        int activeHour, float pct, double liters, boolean isDropping) {
-        // Detailed low thresholds ONLY fire when dropping AND <= 50% (above 50% is handled without level disclosure)
-        if (isDropping && pct <= 50f) {
-            if (pct <= settings.lowLevelPct && !sentConfiguredLow) {
-                sentConfiguredLow = true;
-                String fallback = String.format(Locale.US,
-                        "سطح مخزن به حد پایین تنظیم‌شده (%d%%) رسید!\nموجودی فعلی: %.0f%% (%.0f لیتر) | وضعیت پمپ: %s.",
-                        settings.lowLevelPct, pct, liters, t.pumpState ? "روشن" : "خاموش");
-                dispatchSmartAlert(smartMgr, "رسیدن به حد پایین مخزن (" + settings.lowLevelPct + "٪)",
-                        "Tank dropped to configured lowLevelPct=" + settings.lowLevelPct + "%, current=" + (int) pct + "%, pumpOn=" + t.pumpState,
-                        fallback, true, true);
-            }
-
-            if (settings.usAlarmEnabled && pct <= settings.usAlarmLowPct && !sentUsLow) {
-                sentUsLow = true;
-                String fallback = String.format(Locale.US,
-                        "آلارم سطح پایین التراسونیک (%d%%) فعال شد!\nموجودی: %.0f%% (%.0f لیتر). لطفاً فوراً مصرف را کنترل کنید.",
-                        settings.usAlarmLowPct, pct, liters);
-                dispatchSmartAlert(smartMgr, "آلارم سطح پایین (" + settings.usAlarmLowPct + "٪)",
-                        "Ultrasonic low-level alarm threshold=" + settings.usAlarmLowPct + "% breached while dropping, current=" + (int) pct + "%",
-                        fallback, true, true);
-            }
-
-            int smartMin = smartMgr.getMinPctForHour(activeHour);
-            if (smartMgr.isAiEnabled() && pct <= smartMin && !sentSmartMin) {
-                sentSmartMin = true;
-                String fallback = String.format(Locale.US,
-                        "سطح مخزن در حال کاهش بوده و به زیر حداقل هوشمند این ساعت (%d%%) رسید (%.0f%%)!\nوضعیت پمپ: %s — لطفاً در مصرف صرفه‌جویی کنید.",
-                        smartMin, pct, t.pumpState ? "روشن" : "خاموش");
-                dispatchSmartAlert(smartMgr, "عبور از حداقل هوشمند (" + smartMin + "٪)",
-                        "Tank dropping below smart hourly minPct=" + smartMin + "%, current=" + (int) pct + "%, pumpOn=" + t.pumpState,
-                        fallback, true, false);
-            }
-        }
-
-        // High/overflow threshold is Manager-Only
-        if (settings.usAlarmEnabled && pct >= settings.usAlarmHighPct && !sentUsHigh) {
-            sentUsHigh = true;
-            String fallback = String.format(Locale.US,
-                    "هشدار حد بالا / سرریز (%d%%): سطح مخزن به %.0f%% (%.0f لیتر) رسید.",
-                    settings.usAlarmHighPct, pct, liters);
-            dispatchSmartAlert(smartMgr, "مدیریت: حد بالای مخزن (" + settings.usAlarmHighPct + "٪)",
-                    "Ultrasonic high-level threshold=" + settings.usAlarmHighPct + "% reached, current=" + (int) pct + "%",
-                    fallback, false, true);
         }
     }
 
     private String detectPumpOffReason(Telemetry t, AppSettings settings,
                                        boolean isCutNow, boolean powerCutNow, float pct) {
-        if ((t.alarms & Constants.ALARM_EMERGENCY) != 0) return "خاموشی اضطراری (Emergency)";
-        if ((t.alarms & Constants.ALARM_DRY_RUN) != 0) return "خطای کارکرد خشک (Dry Run)";
-        if ((t.alarms & Constants.ALARM_OVERCURRENT) != 0) return "خطای اضافه‌جریان پمپ";
-        if ((t.alarms & Constants.ALARM_FLOW_TIMEOUT) != 0) return "عدم تشخیص جریان آب";
-        if ((t.alarms & Constants.ALARM_PUMP_FAULT) != 0) return "خطای سخت‌افزاری پمپ";
-        if (powerCutNow) return "قطعی برق برنامه‌ریزی‌شده";
-        if (isCutNow) return "قطع شدن آب ورودی";
-        if (pct >= settings.highLevelPct || t.floatHigh) return "تکمیل ظرفیت تا حد بالا";
-        return "توقف دستی یا فرمان سیستم";
+        if ((t.alarms & Constants.ALARM_EMERGENCY) != 0) return "خاموشی اضطراری";
+        if ((t.alarms & Constants.ALARM_DRY_RUN) != 0) return "کارکرد خشک پمپ";
+        if ((t.alarms & Constants.ALARM_OVERCURRENT) != 0) return "اضافه‌جریان پمپ";
+        if ((t.alarms & Constants.ALARM_FLOW_TIMEOUT) != 0) return "نبود جریان آب";
+        if ((t.alarms & Constants.ALARM_PUMP_FAULT) != 0) return "خطای پمپ";
+        if (powerCutNow) return "قطعی برق";
+        if (isCutNow) return "قطعی آب ورودی";
+        if (pct >= settings.highLevelPct || t.floatHigh) return "پر شدن مخزن";
+        return "توقف دستی";
     }
 
     private void dispatchSmartAlert(SmartScheduleManager smartMgr, String title,
@@ -500,16 +362,24 @@ public class DepletionAlertEngine {
         });
     }
 
-    public static String formatEtaToEmpty(float currentPct, float drainPctPerHour) {
-        if (currentPct <= 10f) return "تمام‌شده (زیر ۱۰٪)";
+    /**
+     * Human-friendly approximate time remaining (e.g. "۳ ساعت", "۱ ساعت و ۳۰ دقیقه", "۴۵ دقیقه").
+     */
+    public static String formatApproxEta(float currentPct, float drainPctPerHour) {
+        if (currentPct <= 10f) return "چند دقیقه";
         float rate = Math.max(0.5f, drainPctPerHour);
         float hoursLeft = (currentPct - 10f) / rate;
-        int totalMins = Math.max(1, Math.round(hoursLeft * 60f));
-        int hrs = totalMins / 60;
-        int mins = totalMins % 60;
-        if (hrs == 0) return mins + " دقیقه";
-        if (mins == 0) return hrs + " ساعت";
-        return hrs + " ساعت و " + mins + " دقیقه";
+        int totalMins = Math.max(5, Math.round(hoursLeft * 60f));
+        if (totalMins >= 90) {
+            int hrs = Math.round(totalMins / 60f);
+            return hrs + " ساعت";
+        }
+        if (totalMins >= 60) {
+            int mins = ((totalMins - 60 + 7) / 15) * 15;
+            return mins == 0 ? "۱ ساعت" : ("۱ ساعت و " + mins + " دقیقه");
+        }
+        int roundedMins = Math.max(5, ((totalMins + 2) / 5) * 5);
+        return roundedMins + " دقیقه";
     }
 
     public synchronized String getStatusSummaryFa() {
@@ -517,18 +387,10 @@ public class DepletionAlertEngine {
                 ? String.format(Locale.US, "%.1f%%/h", netRatePctPerHour)
                 : "در حال اندازه‌گیری...";
         if (!cutActive) {
-            return "وضعیت قطعی/تخلیه: آب ورودی وصل است (نرخ تغییر خالص: " + rateStr + ")";
+            return "وضعیت: آب ورودی وصل است (نرخ تغییر: " + rateStr + ")";
         }
-        String stageName;
-        if (highestStageSent >= 3) stageName = "مرحله ۳/۳: اتمام موجودی (<=۱۰٪)";
-        else if (highestStageSent == 2) stageName = "مرحله ۲/۳: دو-سوم مصرف شده";
-        else if (highestStageSent == 1) stageName = "مرحله ۱/۳: یک-سوم مصرف شده";
-        else stageName = "شروع قطعی (در انتظار مرحله ۱)";
-
         return String.format(Locale.US,
-                "%s | شروع: %.0f%% ← مرحله۱: %.0f%% ← مرحله۲: %.0f%% ← اتمام: 10%%\n"
-                + "تخمین تا اتمام (۱۰%%): %s (موجودی: %.0f لیتر | نرخ: %s)",
-                stageName, cutStartPct, threshold1Pct, threshold2Pct,
-                formatEtaToEmpty(lastPct, lastDrainRatePctPerHour), lastLiters, rateStr);
+                "آب ورودی قطع است | زمان تخمینی تا ۱۰٪: حدود %s (نرخ: %s)",
+                formatApproxEta(lastPct, lastDrainRatePctPerHour), rateStr);
     }
 }
