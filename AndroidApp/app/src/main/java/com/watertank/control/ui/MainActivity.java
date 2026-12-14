@@ -132,17 +132,18 @@ public class MainActivity extends AppCompatActivity {
 
     @SuppressLint("InlinedApi")
     private String[] getRequiredPermissions() {
+        java.util.List<String> list = new java.util.ArrayList<>();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            return new String[]{
-                Manifest.permission.BLUETOOTH_SCAN,
-                Manifest.permission.BLUETOOTH_CONNECT
-            };
+            list.add(Manifest.permission.BLUETOOTH_SCAN);
+            list.add(Manifest.permission.BLUETOOTH_CONNECT);
         } else {
-            return new String[]{
-                Manifest.permission.ACCESS_FINE_LOCATION,
-                Manifest.permission.ACCESS_COARSE_LOCATION
-            };
+            list.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            list.add(Manifest.permission.ACCESS_COARSE_LOCATION);
         }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            list.add(Manifest.permission.POST_NOTIFICATIONS);
+        }
+        return list.toArray(new String[0]);
     }
 
     @Override

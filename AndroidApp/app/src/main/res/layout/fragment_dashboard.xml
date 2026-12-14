@@ -445,16 +445,52 @@
                         android:layout_marginStart="@dimen/spacing_xs" />
                 </LinearLayout>
 
-                <!-- Demo Mode toggle button -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnDemoMode"
-                    style="@style/Widget.WaterTank.Button.Outlined"
+                <!-- Demo Mode toggle button + live clock -->
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/spacing_s"
-                    android:text="اجرای حالت دمو (شبیه‌ساز سنسورها)"
-                    android:textColor="@color/brand_accent"
-                    app:strokeColor="@color/brand_accent" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:layout_marginTop="@dimen/spacing_s">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnDemoMode"
+                        style="@style/Widget.WaterTank.Button.Outlined"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="اجرای حالت دمو (شبیه‌ساز سنسورها)"
+                        android:textColor="@color/brand_accent"
+                        app:strokeColor="@color/brand_accent" />
+
+                    <TextView
+                        android:id="@+id/tvDemoClock"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="@dimen/spacing_s"
+                        android:background="@drawable/bg_status_tile"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:paddingTop="8dp"
+                        android:paddingBottom="8dp"
+                        android:text="🕒 00:00"
+                        android:textColor="@color/brand_primary"
+                        android:textStyle="bold"
+                        android:textSize="14sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvDemoForecast"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="@dimen/spacing_xs"
+                    android:background="@drawable/bg_status_tile"
+                    android:padding="8dp"
+                    android:text=""
+                    android:textColor="@color/text_primary"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
 
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

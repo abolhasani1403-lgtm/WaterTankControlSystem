@@ -32,7 +32,11 @@ public class AlarmHistory {
     }
 
     public AlarmEvent addCustomAlert(String title, String description, boolean critical) {
-        AlarmEvent e = new AlarmEvent(title, description, System.currentTimeMillis(), critical);
+        return addCustomAlert(title, description, critical, System.currentTimeMillis());
+    }
+
+    public AlarmEvent addCustomAlert(String title, String description, boolean critical, long timestampMs) {
+        AlarmEvent e = new AlarmEvent(title, description, timestampMs, critical);
         add(e);
         return e;
     }

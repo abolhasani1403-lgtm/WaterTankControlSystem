@@ -100,6 +100,8 @@ public class TelegramNotificationManager {
                         "هشدارهای سطح مخزن و قطعی آب",
                         NotificationManager.IMPORTANCE_HIGH);
                 ch.setDescription("اطلاع‌رسانی مراحل افت آب مخزن به ساکنین و مدیر");
+                ch.enableVibration(true);
+                ch.enableLights(true);
                 nm.createNotificationChannel(ch);
             }
         }
@@ -141,6 +143,8 @@ public class TelegramNotificationManager {
                     .setContentText(body)
                     .setStyle(new Notification.BigTextStyle().bigText(body))
                     .setSmallIcon(R.mipmap.ic_launcher)
+                    .setPriority(Notification.PRIORITY_HIGH)
+                    .setDefaults(Notification.DEFAULT_ALL)
                     .setAutoCancel(true);
 
             nm.notify(notifyIdSeq++, builder.build());

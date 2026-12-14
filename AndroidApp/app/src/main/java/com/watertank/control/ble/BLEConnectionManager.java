@@ -20,6 +20,7 @@ import com.watertank.control.model.SystemStatus;
 import com.watertank.control.model.Telemetry;
 import com.watertank.control.util.AlarmHistory;
 import com.watertank.control.util.Constants;
+import com.watertank.control.util.PersianCalendarHelper;
 import com.watertank.control.util.JsonParser;
 import com.watertank.control.util.SettingsStorage;
 
@@ -98,6 +99,37 @@ public class BLEConnectionManager implements BLEManager.Listener {
 
     // ---- Demo Mode control ----
 
+    public String getDemoClockText() {
+        SmartScheduleManager sm = SmartScheduleManager.getInstance(appContext);
+        return String.format(java.util.Locale.US, "%02d:%02d", sm.getDemoSimHour(), sm.getDemoSimMinute());
+    }
+
+    public String getDemoForecastSummaryFa() {
+        SmartScheduleManager sm = SmartScheduleManager.getInstance(appContext);
+        int h = sm.getActiveHour();
+        float pct = demoLevelPct;
+        boolean waterCut = sm.isWaterCutAt(h);
+        boolean powerCut = sm.isPowerCutAt(h);
+
+        String stateStr;
+        if (pct >= 90f) stateStr = "مخزن پُر است";
+        else if (pct <= 10f) stateStr = "مخزن خالی است";
+        else if (demoPumpOn && !waterCut && !powerCut) stateStr = "در حال پر شدن";
+        else stateStr = "در حال تخلیه";
+
+        double hrsEmpty = DepletionAlertEngine.estimateHoursToEmpty(
+                pct, h, sm.getConsumptionPctForHour(h) * sm.getDemoConsumptionMult(), sm);
+        String emptyClock = (pct <= 10f)
+                ? "اکنون (خالی)"
+                : ("ساعت " + DepletionAlertEngine.formatClockAfterHours(demoSimClockMs, hrsEmpty));
+        String refillClock = DepletionAlertEngine.estimateRefillClockFa(pct, h, demoSimClockMs, sm);
+
+        String cutNote = powerCut ? " | قطعی برق" : (waterCut ? " | قطعی آب" : "");
+        return String.format(java.util.Locale.US,
+                "وضعیت دمو: %s (%.0f%%)%s\nتخمین اتمام (۱۰%%): %s  |  تخمین پُر شدن: %s",
+                stateStr, pct, cutNote, emptyClock, refillClock);
+    }
+
     public boolean isDemoMode() {
         return demoMode;
     }
@@ -113,7 +145,12 @@ public class BLEConnectionManager implements BLEManager.Listener {
         demoAutoMode = true;
         demoAlarms = 0;
         demoStartMs = System.currentTimeMillis();
-        demoSimClockMs = demoStartMs;
+        java.util.Calendar midnightCal = PersianCalendarHelper.nowTehran();
+        midnightCal.set(java.util.Calendar.HOUR_OF_DAY, 0);
+        midnightCal.set(java.util.Calendar.MINUTE, 0);
+        midnightCal.set(java.util.Calendar.SECOND, 0);
+        midnightCal.set(java.util.Calendar.MILLISECOND, 0);
+        demoSimClockMs = midnightCal.getTimeInMillis();
         demoMinuteOfDay = 0;
         demoTickCount = 0;
         SmartScheduleManager smInit = SmartScheduleManager.getInstance(appContext);
@@ -153,7 +190,11 @@ public class BLEConnectionManager implements BLEManager.Listener {
         int speedMin = smartMgr.getDemoTimeSpeedMinPerSec();
         if (smartMgr.isDemoUseSimHour()) {
             if (demoTickCount > 0) {
-                demoMinuteOfDay = (demoMinuteOfDay + speedMin) % (24 * 60);
+                int nextMin = demoMinuteOfDay + speedMin;
+                if (nextMin >= 24 * 60) {
+                    DepletionAlertEngine.getInstance(appContext).resetDailyAlertsForNewCycle();
+                }
+                demoMinuteOfDay = nextMin % (24 * 60);
                 demoSimClockMs += speedMin * 60_000L;
             }
             smartMgr.setDemoSimHour(demoMinuteOfDay / 60);

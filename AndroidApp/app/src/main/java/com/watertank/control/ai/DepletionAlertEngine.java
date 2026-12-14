@@ -6,6 +6,7 @@ import com.watertank.control.model.AppSettings;
 import com.watertank.control.model.Telemetry;
 import com.watertank.control.util.AlarmHistory;
 import com.watertank.control.util.Constants;
+import com.watertank.control.util.PersianCalendarHelper;
 
 import java.util.Locale;
 
@@ -109,12 +110,28 @@ public class DepletionAlertEngine {
         lastSlowFillAlertMs = 0L;
     }
 
+    public synchronized void resetDailyAlertsForNewCycle() {
+        sentAbnormalPumpOff = false;
+        sentAbove50SmartHint = false;
+        lastAbove50HintMs = 0L;
+        sentLevel50 = false;
+        sentLevel30 = false;
+        sentLevel10 = false;
+        sentPumpOnDrop30 = false;
+        lastPreOutageAlertMs = 0L;
+        sentUsHigh = false;
+        lastSlowFillAlertMs = 0L;
+        highestStageSent = -1;
+        cutActive = false;
+    }
+
     public void onTelemetry(Telemetry t, AppSettings settings, SmartScheduleManager smartMgr) {
         onTelemetry(t, settings, smartMgr, System.currentTimeMillis());
     }
 
     public synchronized void onTelemetry(Telemetry t, AppSettings settings, SmartScheduleManager smartMgr, long nowMs) {
         if (t == null || t.levelPct == 255) return;
+        this.lastAlertClockMs = nowMs;
 
         int activeHour = smartMgr.getActiveHour();
         boolean isCutNow = smartMgr.isWaterCutAt(activeHour) || !t.intakeWaterOk;
@@ -408,14 +425,72 @@ public class DepletionAlertEngine {
         return roundedMins + " دقیقه";
     }
 
+    private volatile long lastAlertClockMs = System.currentTimeMillis();
+
     private void dispatchSmartAlert(SmartScheduleManager smartMgr, String title,
                                     String contextEn, String fallbackBody,
                                     boolean sendToGroup, boolean critical) {
+        final long ts = lastAlertClockMs;
+        java.util.Calendar cal = java.util.Calendar.getInstance(PersianCalendarHelper.TEHRAN_TZ);
+        cal.setTimeInMillis(ts);
+        final String clockTag = String.format(Locale.US, "ساعت %02d:%02d",
+                cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE));
         TelegramNotificationManager notifier = TelegramNotificationManager.getInstance(appContext);
         smartMgr.generateDynamicAlertTextAsync(contextEn, fallbackBody, textFa -> {
-            notifier.sendAlert(title, textFa, sendToGroup, null);
-            AlarmHistory.getInstance().addCustomAlert(title, textFa, critical);
+            String stamped = "[" + clockTag + "] " + textFa;
+            notifier.sendAlert(title, stamped, sendToGroup, null);
+            AlarmHistory.getInstance().addCustomAlert(title, stamped, critical, ts);
         });
+    }
+
+    public static String formatClockAfterHours(long baseClockMs, double hoursToAdd) {
+        long targetMs = baseClockMs + Math.round(hoursToAdd * 3600000.0);
+        java.util.Calendar cal = java.util.Calendar.getInstance(PersianCalendarHelper.TEHRAN_TZ);
+        cal.setTimeInMillis(targetMs);
+        return String.format(Locale.US, "%02d:%02d",
+                cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE));
+    }
+
+    public static double estimateHoursToEmpty(float currentPct, int startHour, float instDrainPctPerHour,
+                                              SmartScheduleManager smartMgr) {
+        if (currentPct <= 10f) return 0.0;
+        double remainingPct = currentPct - 10.0;
+        double totalHours = 0.0;
+        for (int offset = 0; offset < 48 && remainingPct > 0.0; offset++) {
+            int h = (startHour + offset) % 24;
+            double emaHourRate = Math.max(0.5, smartMgr.getConsumptionPctForHour(h));
+            double hourRate = (offset == 0 && instDrainPctPerHour > 0.2f)
+                    ? (0.55 * instDrainPctPerHour + 0.45 * emaHourRate)
+                    : emaHourRate;
+            hourRate = Math.max(0.5, hourRate);
+            if (remainingPct <= hourRate) {
+                totalHours += remainingPct / hourRate;
+                remainingPct = 0.0;
+            } else {
+                totalHours += 1.0;
+                remainingPct -= hourRate;
+            }
+        }
+        return totalHours;
+    }
+
+    public static String estimateRefillClockFa(float currentPct, int startHour, long baseClockMs,
+                                               SmartScheduleManager smartMgr) {
+        if (currentPct >= 90f) return "پُر است";
+        double pctSim = currentPct;
+        double stepHours = 0.25; // 15-min steps
+        for (int step = 0; step < 96; step++) {
+            int h = (startHour + (int) ((step * stepHours))) % 24;
+            boolean waterCut = smartMgr.isWaterCutAt(h);
+            boolean powerCut = smartMgr.isPowerCutAt(h);
+            double cons = smartMgr.getConsumptionPctForHour(h) * smartMgr.getDemoConsumptionMult();
+            double netPerHour = (!waterCut && !powerCut) ? (18.0 - cons) : (-cons);
+            pctSim = Math.max(0.0, Math.min(100.0, pctSim + netPerHour * stepHours));
+            if (pctSim >= 90.0) {
+                return "ساعت " + formatClockAfterHours(baseClockMs, (step + 1) * stepHours);
+            }
+        }
+        return "بیش از ۲۴ ساعت";
     }
 
     public synchronized String getStatusSummaryFa() {

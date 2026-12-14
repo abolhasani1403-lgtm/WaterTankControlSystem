@@ -36,7 +36,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
     private TankView tankView;
     private TextView tvLevelPct, tvLevelHeight, tvVolume, tvUsDistance, tvFloorRange;
     private TextView tvPump, tvFlow, tvFloatLow, tvFloatHigh, tvUs, tvSensorMode, tvNrf, tvBle;
-    private TextView tvConnState, tvActiveAlarms;
+    private TextView tvConnState, tvActiveAlarms, tvDemoClock, tvDemoForecast;
     private TextView tvSystemState, tvBleState, tvNrfState, tvPumpState, tvErrorState;
     private View indicatorPump, indicatorFlow, indicatorFloatLow, indicatorFloatHigh;
     private View indicatorUS, indicatorNRF, indicatorBLE;
@@ -93,6 +93,8 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         btnConnect = v.findViewById(R.id.btnConnect);
         btnDisconnect = v.findViewById(R.id.btnDisconnect);
         btnDemoMode = v.findViewById(R.id.btnDemoMode);
+        tvDemoClock = v.findViewById(R.id.tvDemoClock);
+        tvDemoForecast = v.findViewById(R.id.tvDemoForecast);
 
         indicatorPump = v.findViewById(R.id.indicatorPump);
         indicatorFlow = v.findViewById(R.id.indicatorFlow);
@@ -164,9 +166,19 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         if (ble.isDemoMode()) {
             btnDemoMode.setText("توقف حالت دمو");
             btnDemoMode.setTextColor(color(R.color.status_warning));
+            if (tvDemoClock != null) {
+                tvDemoClock.setVisibility(View.VISIBLE);
+                tvDemoClock.setText("🕒 " + ble.getDemoClockText());
+            }
+            if (tvDemoForecast != null) {
+                tvDemoForecast.setVisibility(View.VISIBLE);
+                tvDemoForecast.setText(ble.getDemoForecastSummaryFa());
+            }
         } else {
             btnDemoMode.setText("اجرای حالت دمو (شبیه‌ساز سنسورها)");
             btnDemoMode.setTextColor(color(R.color.brand_accent));
+            if (tvDemoClock != null) tvDemoClock.setVisibility(View.GONE);
+            if (tvDemoForecast != null) tvDemoForecast.setVisibility(View.GONE);
         }
     }
 
@@ -212,6 +224,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
 
     @Override
     public void onTelemetry(Telemetry t) {
+        handler.post(this::updateDemoButtonUi);
         handler.post(() -> {
             // Update tank level
             if (t.levelPct >= 0 && t.levelPct <= 100) {
