@@ -117,7 +117,21 @@ public final class PersianCalendarHelper {
     }
 
     public static String formatJalaliDisplay(String key) {
-        return key != null ? key.replace('-', '/') : "";
+        if (key == null || key.trim().isEmpty()) return "";
+        String norm = key.trim().replace('/', '-');
+        String[] parts = norm.split("-");
+        if (parts.length == 3) {
+            try {
+                int y = Integer.parseInt(parts[0]);
+                int m = Integer.parseInt(parts[1]);
+                int d = Integer.parseInt(parts[2]);
+                if (y >= 1900) {
+                    int[] j = gregorianToJalali(y, m, d);
+                    return String.format(Locale.US, "%04d/%02d/%02d", j[0], j[1], j[2]);
+                }
+            } catch (Exception ignored) {}
+        }
+        return norm.replace('-', '/');
     }
 
     public static boolean isJalaliLeap(int jy) {

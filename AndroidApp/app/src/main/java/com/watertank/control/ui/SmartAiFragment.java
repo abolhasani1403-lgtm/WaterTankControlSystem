@@ -26,6 +26,7 @@ import com.watertank.control.ai.DepletionAlertEngine;
 import com.watertank.control.ai.SmartScheduleManager;
 import com.watertank.control.ble.BLEConnectionManager;
 import com.watertank.control.ble.BLEManager;
+import com.watertank.control.util.AuthManager;
 import com.watertank.control.util.PersianCalendarHelper;
 
 import java.util.List;
@@ -42,7 +43,8 @@ public class SmartAiFragment extends Fragment {
     private CheckBox cbAiEnabled, cbIntakeSensorEnabled, cbUseSimHour, cbIsHoliday, cbNotifyPhone, cbTelegramEnabled;
     private SeekBar seekSimHour, seekDemoSpeed, seekDemoConsMult;
     private GridLayout gridShamsiCalendar;
-    private MaterialButton btnPrevMonth, btnNextMonth, btnToggleSpecialDay, btnSyncToEsp32, btnTestTelegram, btnRunAiAnalyze;
+    private MaterialButton btnPrevMonth, btnNextMonth, btnToggleSpecialDay, btnSyncToEsp32, btnTestTelegram, btnRunAiAnalyze, btnSaveOutageOnly;
+    private View cardGapGpt, cardTelegramAlerts;
     private TextInputEditText etWaterCutHours, etPowerCutHours, etApiKey, etApiModel, etApiUrl, etTelegramToken, etTelegramChatId, etTelegramProxy;
 
     private SmartScheduleManager smartMgr;
@@ -99,6 +101,9 @@ public class SmartAiFragment extends Fragment {
         etTelegramChatId = v.findViewById(R.id.etTelegramChatId);
         etTelegramProxy = v.findViewById(R.id.etTelegramProxy);
         btnRunAiAnalyze = v.findViewById(R.id.btnRunAiAnalyze);
+        btnSaveOutageOnly = v.findViewById(R.id.btnSaveOutageOnly);
+        cardGapGpt = v.findViewById(R.id.cardGapGpt);
+        cardTelegramAlerts = v.findViewById(R.id.cardTelegramAlerts);
 
         int[] todayJ = PersianCalendarHelper.getTodayJalaliTehran();
         viewJYear = selJYear = todayJ[0];
@@ -223,6 +228,11 @@ public class SmartAiFragment extends Fragment {
         });
 
         btnRunAiAnalyze.setOnClickListener(btn -> saveAndRunAi());
+        btnSaveOutageOnly.setOnClickListener(btn -> saveAndRunAi());
+        boolean isMaster = AuthManager.getInstance(requireContext()).isMasterAdmin();
+        if (cardGapGpt != null) cardGapGpt.setVisibility(isMaster ? View.VISIBLE : View.GONE);
+        if (cardTelegramAlerts != null) cardTelegramAlerts.setVisibility(isMaster ? View.VISIBLE : View.GONE);
+        if (btnSaveOutageOnly != null) btnSaveOutageOnly.setVisibility(isMaster ? View.GONE : View.VISIBLE);
 
         return v;
     }

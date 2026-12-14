@@ -347,11 +347,21 @@
                         android:layout_height="wrap_content"
                         android:text="14-16" />
                 </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnSaveOutageOnly"
+                    style="@style/Widget.WaterTank.Button"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="ذخیره تنظیمات زمان‌بندی"
+                    android:backgroundTint="@color/brand_primary"
+                    android:layout_marginTop="@dimen/spacing_s" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <!-- GapGPT API Card -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardGapGpt"
             style="@style/Widget.WaterTank.CardView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -435,6 +445,7 @@
 
         <!-- 10-Unit Depletion Alerts & Telegram Messenger Card -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardTelegramAlerts"
             style="@style/Widget.WaterTank.CardView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

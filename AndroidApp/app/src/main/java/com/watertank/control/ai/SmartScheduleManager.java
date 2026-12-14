@@ -163,7 +163,22 @@ public class SmartScheduleManager {
                 JSONArray sArr = new JSONArray(specialJson);
                 for (int i = 0; i < sArr.length(); i++) {
                     String dt = sArr.optString(i, "").trim();
-                    if (!dt.isEmpty()) specialDates.add(dt);
+                    if (!dt.isEmpty()) {
+                        String normSp = dt.replace('/', '-');
+                        String[] spParts = normSp.split("-");
+                        if (spParts.length == 3) {
+                            try {
+                                int gy = Integer.parseInt(spParts[0]);
+                                int gm = Integer.parseInt(spParts[1]);
+                                int gd = Integer.parseInt(spParts[2]);
+                                if (gy >= 1900) {
+                                    int[] jj = PersianCalendarHelper.gregorianToJalali(gy, gm, gd);
+                                    normSp = PersianCalendarHelper.formatJalaliKey(jj[0], jj[1], jj[2]);
+                                }
+                            } catch (Exception ignored) {}
+                        }
+                        specialDates.add(normSp);
+                    }
                 }
             }
 

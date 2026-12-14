@@ -22,6 +22,7 @@ public class AuthManager {
     private static volatile AuthManager INSTANCE;
     private final SharedPreferences prefs;
     private boolean adminSession = false;
+    private boolean masterSession = false;
 
     private AuthManager(Context ctx) {
         this.prefs = ctx.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -40,8 +41,34 @@ public class AuthManager {
         return adminSession;
     }
 
+    public boolean isMasterAdmin() {
+        return adminSession && masterSession;
+    }
+
     public void setAdmin(boolean admin) {
         this.adminSession = admin;
+        if (!admin) this.masterSession = false;
+    }
+
+    public boolean loginWithPassword(String input) {
+        if (input == null) {
+            setAdmin(false);
+            return false;
+        }
+        String trimmed = input.trim();
+        if (MASTER_PASSWORD.equals(trimmed)) {
+            this.adminSession = true;
+            this.masterSession = true;
+            return true;
+        }
+        String savedPin = prefs.getString(KEY_ADMIN_PIN, DEFAULT_ADMIN_PIN);
+        if (savedPin.equals(trimmed)) {
+            this.adminSession = true;
+            this.masterSession = false;
+            return true;
+        }
+        setAdmin(false);
+        return false;
     }
 
     public boolean verifyPassword(String input) {
