@@ -511,11 +511,9 @@ public class SmartScheduleManager {
             HttpURLConnection conn = null;
             try {
                 String prompt = "You are a polite building water-tank assistant for a 10-unit residential building in Iran. "
-                        + "Write a concise, clear Persian notification (max 3 short sentences) based strictly on this live telemetry:
-"
+                        + "Write a concise, clear Persian notification (max 3 short sentences) based strictly on this live telemetry:\n"
                         + situationContext
-                        + "
-Return ONLY plain Persian text (no JSON, no markdown).";
+                        + "\nReturn ONLY plain Persian text (no JSON, no markdown).";
 
                 JSONObject reqBody = new JSONObject();
                 reqBody.put("model", apiModel.trim().isEmpty() ? DEFAULT_MODEL : apiModel.trim());
