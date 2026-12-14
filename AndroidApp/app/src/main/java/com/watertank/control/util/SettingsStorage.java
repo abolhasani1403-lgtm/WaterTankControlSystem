@@ -31,6 +31,7 @@ public class SettingsStorage {
         s.calibration       = prefs.getFloat(Constants.PREF_CALIBRATION, Constants.DEFAULT_CALIBRATION);
         s.lowLevelPct       = prefs.getInt(Constants.PREF_LOW_LEVEL, Constants.DEFAULT_LOW_LEVEL);
         s.highLevelPct      = prefs.getInt(Constants.PREF_HIGH_LEVEL, Constants.DEFAULT_HIGH_LEVEL);
+        s.flowSensorEnabled = prefs.getBoolean(Constants.PREF_FLOW_SENSOR_ENABLED, Constants.DEFAULT_FLOW_SENSOR_ENABLED);
         s.flowCheckSec      = prefs.getInt(Constants.PREF_FLOW_CHECK, Constants.DEFAULT_FLOW_CHECK);
         s.pumpRetryMin      = prefs.getInt(Constants.PREF_RETRY_MIN, Constants.DEFAULT_RETRY_MIN);
         s.nrfTimeoutMs      = prefs.getInt(Constants.PREF_NRF_TIMEOUT, Constants.DEFAULT_NRF_TIMEOUT);
@@ -61,6 +62,7 @@ public class SettingsStorage {
         e.putFloat(Constants.PREF_CALIBRATION, s.calibration);
         e.putInt(Constants.PREF_LOW_LEVEL, s.lowLevelPct);
         e.putInt(Constants.PREF_HIGH_LEVEL, s.highLevelPct);
+        e.putBoolean(Constants.PREF_FLOW_SENSOR_ENABLED, s.flowSensorEnabled);
         e.putInt(Constants.PREF_FLOW_CHECK, s.flowCheckSec);
         e.putInt(Constants.PREF_RETRY_MIN, s.pumpRetryMin);
         e.putInt(Constants.PREF_NRF_TIMEOUT, s.nrfTimeoutMs);

@@ -20,6 +20,14 @@ import com.google.android.material.appbar.MaterialToolbar;
 import com.watertank.control.R;
 import com.watertank.control.ble.BLEConnectionManager;
 import com.watertank.control.ble.BLEManager;
+import com.watertank.control.util.AuthManager;
+import android.app.AlertDialog;
+import android.text.InputType;
+import android.view.Menu;
+import android.view.MenuItem;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Toast;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -85,8 +93,92 @@ public class MainActivity extends AppCompatActivity {
         // The user must explicitly press the "Connect" button on the Dashboard.
         bleMgr = BLEConnectionManager.getInstance(this);
 
-        // Request Bluetooth permissions on launch so they're ready when user presses Connect
+        // Request Bluetooth + Notification permissions on launch
         requestBluetoothPermissions();
+
+        applyRoleUi();
+        if (savedInstanceState == null) {
+            showRoleLoginDialog();
+        }
+    }
+
+
+    private void showRoleLoginDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int pad = Math.round(20 * getResources().getDisplayMetrics().density);
+        box.setPadding(pad, pad / 2, pad, 0);
+
+        final EditText etPin = new EditText(this);
+        etPin.setHint("رمز ادمین (۴ رقمی یا رمز مادر)");
+        etPin.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        box.addView(etPin);
+
+        new AlertDialog.Builder(this)
+                .setTitle("انتخاب حالت ورود")
+                .setMessage("برای دسترسی کامل (تنظیمات، دمو و کنترل پمپ) رمز ادمین را وارد کنید؛ در غیر این صورت وارد حالت نمایش کاربر عادی می‌شوید.")
+                .setView(box)
+                .setCancelable(false)
+                .setPositiveButton("ورود به عنوان ادمین", (d, w) -> {
+                    String pw = etPin.getText() != null ? etPin.getText().toString().trim() : "";
+                    if (AuthManager.getInstance(this).verifyPassword(pw)) {
+                        AuthManager.getInstance(this).setAdmin(true);
+                        Toast.makeText(this, "ورود موفق — حالت ادمین فعال شد", Toast.LENGTH_SHORT).show();
+                    } else {
+                        AuthManager.getInstance(this).setAdmin(false);
+                        Toast.makeText(this, "رمز اشتباه است — ورود در حالت کاربر عادی", Toast.LENGTH_LONG).show();
+                    }
+                    applyRoleUi();
+                })
+                .setNegativeButton("کاربر عادی (فقط نمایش)", (d, w) -> {
+                    AuthManager.getInstance(this).setAdmin(false);
+                    applyRoleUi();
+                })
+                .show();
+    }
+
+    private void applyRoleUi() {
+        boolean isAdmin = AuthManager.getInstance(this).isAdmin();
+        if (bottomNav != null) {
+            Menu m = bottomNav.getMenu();
+            MenuItem settingsItem = m.findItem(R.id.nav_settings);
+            MenuItem smartItem = m.findItem(R.id.nav_smart_ai);
+            if (settingsItem != null) settingsItem.setVisible(isAdmin);
+            if (smartItem != null) smartItem.setVisible(isAdmin);
+
+            int sel = bottomNav.getSelectedItemId();
+            if (!isAdmin && (sel == R.id.nav_settings || sel == R.id.nav_smart_ai)) {
+                bottomNav.setSelectedItemId(R.id.nav_dashboard);
+            }
+        }
+        Fragment current = getSupportFragmentManager().findFragmentById(R.id.fragment_container);
+        if (current instanceof DashboardFragment) {
+            ((DashboardFragment) current).applyRoleUi();
+        }
+        invalidateOptionsMenu();
+    }
+
+    @Override
+    public boolean onCreateOptionsMenu(Menu menu) {
+        boolean isAdmin = AuthManager.getInstance(this).isAdmin();
+        MenuItem item = menu.add(0, 1001, 0, isAdmin ? "حالت: ادمین (خروج)" : "ورود ادمین");
+        item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS);
+        return true;
+    }
+
+    @Override
+    public boolean onOptionsItemSelected(MenuItem item) {
+        if (item.getItemId() == 1001) {
+            if (AuthManager.getInstance(this).isAdmin()) {
+                AuthManager.getInstance(this).setAdmin(false);
+                Toast.makeText(this, "حالت کاربر عادی (فقط نمایش) فعال شد", Toast.LENGTH_SHORT).show();
+                applyRoleUi();
+            } else {
+                showRoleLoginDialog();
+            }
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
     }
 
     private void loadFragment(Fragment f) {

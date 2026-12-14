@@ -37,7 +37,7 @@ public class SettingsFragment extends Fragment {
     private TextInputEditText etFlowCheck, etRetryMin, etFlowPulse, etNrfTimeout, etNrfChannel;
     private TextInputEditText etUsMinDist, etUsMaxDist, etUsAlarmLowPct, etUsAlarmHighPct, etHallHighDist;
     private TextView tvHallLowDistInfo;
-    private MaterialButton btnApply;
+    private MaterialButton btnApply, btnChangeAdminPin;
     private AppSettings settings;
 
     @Override
@@ -92,8 +92,23 @@ public class SettingsFragment extends Fragment {
         });
 
         btnApply = v.findViewById(R.id.btnApplySettings);
+        btnChangeAdminPin = v.findViewById(R.id.btnChangeAdminPin);
 
         populateFromSettings();
+
+        cbFlowSensorEnabled.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            etFlowCheck.setEnabled(isChecked);
+        });
+
+        btnChangeAdminPin.setOnClickListener(btn -> {
+            String pin = etNewAdminPin.getText() != null ? etNewAdminPin.getText().toString().trim() : "";
+            if (AuthManager.getInstance(requireContext()).changeAdminPin(pin)) {
+                etNewAdminPin.setText("");
+                Toast.makeText(requireContext(), "رمز ۴ رقمی ادمین با موفقیت تغییر یافت", Toast.LENGTH_SHORT).show();
+            } else {
+                Toast.makeText(requireContext(), "لطفاً یک رمز ۴ رقمی عددی وارد کنید", Toast.LENGTH_SHORT).show();
+            }
+        });
 
         btnApply.setOnClickListener(btn -> applySettings());
 
@@ -125,6 +140,8 @@ public class SettingsFragment extends Fragment {
         etCalibration.setText(String.valueOf(settings.calibration));
         etLowLevel.setText(String.valueOf(settings.lowLevelPct));
         etHighLevel.setText(String.valueOf(settings.highLevelPct));
+        cbFlowSensorEnabled.setChecked(settings.flowSensorEnabled);
+        etFlowCheck.setEnabled(settings.flowSensorEnabled);
         etFlowCheck.setText(String.valueOf(settings.flowCheckSec));
         etRetryMin.setText(String.valueOf(settings.pumpRetryMin));
         etFlowPulse.setText(String.valueOf(settings.flowPulsePerLiter));
@@ -160,6 +177,7 @@ public class SettingsFragment extends Fragment {
         try { settings.calibration = Float.parseFloat(etCalibration.getText().toString()); } catch (Exception ignored) {}
         try { settings.lowLevelPct = parseInt(etLowLevel); } catch (Exception ignored) {}
         try { settings.highLevelPct = parseInt(etHighLevel); } catch (Exception ignored) {}
+        settings.flowSensorEnabled = cbFlowSensorEnabled.isChecked();
         try { settings.flowCheckSec = parseInt(etFlowCheck); } catch (Exception ignored) {}
         try { settings.pumpRetryMin = parseInt(etRetryMin); } catch (Exception ignored) {}
         try { settings.flowPulsePerLiter = parseInt(etFlowPulse); } catch (Exception ignored) {}

@@ -16,6 +16,7 @@ public class AppSettings {
     public float  calibration      = Constants.DEFAULT_CALIBRATION;
     public int    lowLevelPct      = Constants.DEFAULT_LOW_LEVEL;
     public int    highLevelPct     = Constants.DEFAULT_HIGH_LEVEL;
+    public boolean flowSensorEnabled = Constants.DEFAULT_FLOW_SENSOR_ENABLED;
     public int    flowCheckSec     = Constants.DEFAULT_FLOW_CHECK;
     public int    pumpRetryMin     = Constants.DEFAULT_RETRY_MIN;
     public int    nrfTimeoutMs     = Constants.DEFAULT_NRF_TIMEOUT;

@@ -869,6 +869,7 @@
 
         <!-- Pump Control Card -->
         <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardPumpControl"
             style="@style/Widget.WaterTank.CardView"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -110,6 +110,7 @@ public final class Constants {
     public static final boolean DEFAULT_REQUIRE_BOTH = true;
     public static final boolean DEFAULT_AUTO_CONTROL = true;
     public static final boolean DEFAULT_US_ENABLED = true;
+    public static final boolean DEFAULT_FLOW_SENSOR_ENABLED = true;
     public static final int DEFAULT_US_MIN_DIST = 200;
     public static final int DEFAULT_US_MAX_DIST = 4500;
     public static final boolean DEFAULT_US_ALARM_ENABLED = true;

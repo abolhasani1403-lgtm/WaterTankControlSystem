@@ -265,6 +265,14 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/cbFlowSensorEnabled"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="استفاده از سنسور فلومتر (خاموش = خارج از مدار برای راه‌اندازی)"
+                    android:checked="true"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
@@ -512,6 +520,51 @@
                     android:text="فاصله رید سوئیچ پایین تا اولتراسونیک: 85 cm (فاصله ثابت دو سنسور روی پایه: 50 cm)"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
+        <com.google.android.material.card.MaterialCardView
+            style="@style/Widget.WaterTank.CardView"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/spacing_m">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="@dimen/spacing_m">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="امنیت و رمز ورود ادمین"
+                    android:textStyle="bold"
+                    android:textColor="@color/brand_primary"
+                    android:textSize="15sp"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="رمز ۴ رقمی جدید ادمین (پیش‌فرض: 1111)"
+                    android:layout_marginBottom="@dimen/spacing_s">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etNewAdminPin"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:inputType="numberPassword"
+                        android:maxLength="4" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnChangeAdminPin"
+                    style="@style/Widget.WaterTank.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="تغییر رمز ۴ رقمی ادمین" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

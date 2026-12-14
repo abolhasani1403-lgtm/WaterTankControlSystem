@@ -216,7 +216,7 @@ public final class JsonParser {
             d.put("calibration", s.calibration);
             d.put("lowLevelPct", s.lowLevelPct);
             d.put("highLevelPct", s.highLevelPct);
-            d.put("flowCheckSec", s.flowCheckSec);
+            d.put("flowCheckSec", s.flowSensorEnabled ? Math.max(1, s.flowCheckSec) : 0);
             d.put("pumpRetryMin", s.pumpRetryMin);
             d.put("nrfTimeoutMs", s.nrfTimeoutMs);
             d.put("pumpActiveHigh", s.pumpActiveHigh ? 1 : 0);

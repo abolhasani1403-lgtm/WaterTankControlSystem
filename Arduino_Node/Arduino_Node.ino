@@ -163,10 +163,9 @@ static void handlePumpCmd(const PumpCmdPayload& cmd) {
 
 /// Apply config update received from ESP32
 static void applyConfig(const ConfigUpdatePayload& cfg) {
-  if (cfg.flowCheckSec > 0) {
-    g_flowCheckSec = cfg.flowCheckSec;
-    g_pump.setFlowCheckSec(cfg.flowCheckSec);
-  }
+  // flowCheckSec == 0 disables flowmeter dry-run protection (bypass during commissioning)
+  g_flowCheckSec = cfg.flowCheckSec;
+  g_pump.setFlowCheckSec(cfg.flowCheckSec);
   if (cfg.pumpRetryMin > 0) {
     g_retryMin = cfg.pumpRetryMin;
     g_pump.setRetryMin(cfg.pumpRetryMin);

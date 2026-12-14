@@ -23,6 +23,7 @@ import com.watertank.control.model.Diagnostics;
 import com.watertank.control.model.SystemStatus;
 import com.watertank.control.model.Telemetry;
 import com.watertank.control.util.AlarmMapper;
+import com.watertank.control.util.AuthManager;
 import com.watertank.control.util.Constants;
 import com.watertank.control.util.SettingsStorage;
 import com.watertank.control.view.TankView;
@@ -41,7 +42,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
     private View indicatorPump, indicatorFlow, indicatorFloatLow, indicatorFloatHigh;
     private View indicatorUS, indicatorNRF, indicatorBLE;
     private View indicatorSystemState, indicatorBleState, indicatorNrfState, indicatorPumpState;
-    private View layoutErrorState;
+    private View layoutErrorState, cardPumpControl;
     private MaterialButton btnPumpOn, btnPumpOff, btnPumpAuto, btnEmergencyOff, btnResetAlarms;
     private MaterialButton btnConnect, btnDisconnect, btnDemoMode;
 
@@ -89,6 +90,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         indicatorNrfState = v.findViewById(R.id.indicatorNrfState);
         indicatorPumpState = v.findViewById(R.id.indicatorPumpState);
         layoutErrorState = v.findViewById(R.id.layoutErrorState);
+        cardPumpControl = v.findViewById(R.id.cardPumpControl);
 
         btnConnect = v.findViewById(R.id.btnConnect);
         btnDisconnect = v.findViewById(R.id.btnDisconnect);
@@ -131,7 +133,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
             } else {
                 ble.startDemoMode();
             }
-            updateDemoButtonUi();
+            applyRoleUi();
         });
 
         // Apply initial empty state
@@ -161,8 +163,31 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         if (ble != null) ble.removeListener(this);
     }
 
+    public void applyRoleUi() {
+        if (!isAdded()) return;
+        boolean isAdmin = AuthManager.getInstance(requireContext()).isAdmin();
+        if (cardPumpControl != null) {
+            cardPumpControl.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
+        }
+        if (btnDemoMode != null) {
+            btnDemoMode.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
+        }
+        if (!isAdmin && ble != null && ble.isDemoMode()) {
+            ble.stopDemoMode();
+        }
+        updateDemoButtonUi();
+    }
+
     private void updateDemoButtonUi() {
+        boolean isAdmin = AuthManager.getInstance(requireContext()).isAdmin();
+        if (!isAdmin) {
+            if (btnDemoMode != null) btnDemoMode.setVisibility(View.GONE);
+            if (tvDemoClock != null) tvDemoClock.setVisibility(View.GONE);
+            if (tvDemoForecast != null) tvDemoForecast.setVisibility(View.GONE);
+            return;
+        }
         if (btnDemoMode == null || ble == null || !isAdded()) return;
+        btnDemoMode.setVisibility(View.VISIBLE);
         if (ble.isDemoMode()) {
             btnDemoMode.setText("توقف حالت دمو");
             btnDemoMode.setTextColor(color(R.color.status_warning));

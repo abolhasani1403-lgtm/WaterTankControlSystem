@@ -23,6 +23,7 @@ import com.watertank.control.model.Diagnostics;
 import com.watertank.control.model.SystemStatus;
 import com.watertank.control.model.Telemetry;
 import com.watertank.control.util.AlarmHistory;
+import com.watertank.control.util.AuthManager;
 import com.watertank.control.util.AlarmMapper;
 
 import java.util.List;
@@ -48,6 +49,7 @@ public class AlarmsFragment extends Fragment implements BLEConnectionManager.Dat
         rv = v.findViewById(R.id.rvAlarms);
         tvEmpty = v.findViewById(R.id.tvEmpty);
         btnClear = v.findViewById(R.id.btnClearAlarms);
+        btnClear.setVisibility(AuthManager.getInstance(requireContext()).isAdmin() ? View.VISIBLE : View.GONE);
 
         rv.setLayoutManager(new LinearLayoutManager(requireContext()));
         adapter = new AlarmAdapter();

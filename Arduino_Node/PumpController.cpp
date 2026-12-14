@@ -96,7 +96,7 @@ void PumpController::update(bool flowDetected, uint16_t flowRateMlMin) {
     case State::STARTING: {
       // Pump just turned on. Wait up to _flowCheckSec seconds for flow.
       uint32_t elapsed = (now - _stateEnterMs) / 1000u;
-      if (flowDetected) {
+      if (_flowCheckSec == 0 || flowDetected) {
         // Flow detected -> transition to RUNNING
         changeState(State::RUNNING, REASON_USER);
       } else if (elapsed >= _flowCheckSec) {
@@ -115,7 +115,7 @@ void PumpController::update(bool flowDetected, uint16_t flowRateMlMin) {
     case State::RUNNING: {
       // Pump running with flow. If flow stops for too long, declare dry run.
       uint32_t flowSilentMs = now - _lastFlowMs;
-      if (!flowDetected && flowSilentMs > (_flowCheckSec * 1000u)) {
+      if (_flowCheckSec > 0 && !flowDetected && flowSilentMs > (_flowCheckSec * 1000u)) {
         // Lost flow while running -> dry run
         if (_pumpStartMs > 0) {
           _totalPumpOnMs += (millis() - _pumpStartMs);
