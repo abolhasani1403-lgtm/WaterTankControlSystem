@@ -410,13 +410,17 @@ public class SmartScheduleManager {
         for (int h = 0; h < 24; h++) {
             float consHere = emaConsumptionPct[dow][h] * dayMult;
 
-            // Look ahead up to 6 hours for upcoming water or power outage
+            // Look ahead up to 8 hours for chained power + water outages
             boolean outageSoon = false;
+            int chainedOutageHours = 0;
             float neededBufferPct = 0f;
-            for (int offset = 1; offset <= 6; offset++) {
+            for (int offset = 1; offset <= 8; offset++) {
                 int fh = (h + offset) % 24;
                 if (waterCutHours[fh] || powerCutHours[fh]) {
-                    if (offset <= 2) outageSoon = true;
+                    chainedOutageHours++;
+                    if (offset <= 2 || (offset <= 4 && chainedOutageHours >= 3)) {
+                        outageSoon = true;
+                    }
                     if (waterCutHours[fh] && !powerCutHours[fh]) {
                         neededBufferPct += emaConsumptionPct[dow][fh] * dayMult;
                     }
@@ -471,6 +475,92 @@ public class SmartScheduleManager {
             return "حالت کنترل: الگوریتم محلی EMA (۷×۲۴) فعال (بدون نیاز به اینترنت)";
         }
         return "حالت کنترل: هوشمند آنلاین (GapGPT + یادگیری EMA ۷×۲۴)";
+    }
+
+    public int getHoursUntilNextOutage(int currentHour) {
+        for (int offset = 1; offset <= 8; offset++) {
+            int fh = (currentHour + offset) % 24;
+            if (waterCutHours[fh] || powerCutHours[fh]) return offset;
+        }
+        return 99;
+    }
+
+    public String getNextOutageTypeFa(int currentHour) {
+        for (int offset = 1; offset <= 8; offset++) {
+            int fh = (currentHour + offset) % 24;
+            if (powerCutHours[fh]) return "قطعی برق";
+            if (waterCutHours[fh]) return "قطعی آب";
+        }
+        return "";
+    }
+
+    public interface AlertTextCallback {
+        void onTextReady(String textFa);
+    }
+
+    /**
+     * Uses GapGPT (if configured) to phrase a natural, context-aware Persian alert
+     * for the 10 residential units; falls back immediately to fallbackBody if offline.
+     */
+    public void generateDynamicAlertTextAsync(String situationContext, String fallbackBody, AlertTextCallback cb) {
+        if (apiKey == null || apiKey.trim().isEmpty()) {
+            mainHandler.post(() -> cb.onTextReady(fallbackBody));
+            return;
+        }
+        executor.execute(() -> {
+            HttpURLConnection conn = null;
+            try {
+                String prompt = "You are a polite building water-tank assistant for a 10-unit residential building in Iran. "
+                        + "Write a concise, clear Persian notification (max 3 short sentences) based strictly on this live telemetry:
+"
+                        + situationContext
+                        + "
+Return ONLY plain Persian text (no JSON, no markdown).";
+
+                JSONObject reqBody = new JSONObject();
+                reqBody.put("model", apiModel.trim().isEmpty() ? DEFAULT_MODEL : apiModel.trim());
+                reqBody.put("temperature", 0.3);
+                JSONArray messages = new JSONArray();
+                JSONObject uMsg = new JSONObject();
+                uMsg.put("role", "user");
+                uMsg.put("content", prompt);
+                messages.put(uMsg);
+                reqBody.put("messages", messages);
+
+                URL url = new URL(apiUrl.trim().isEmpty() ? DEFAULT_GAPGPT_URL : apiUrl.trim());
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("POST");
+                conn.setConnectTimeout(7000);
+                conn.setReadTimeout(9000);
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                conn.setRequestProperty("Authorization", "Bearer " + apiKey.trim());
+
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(reqBody.toString().getBytes(StandardCharsets.UTF_8));
+                }
+
+                int code = conn.getResponseCode();
+                if (code >= 200 && code < 300) {
+                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                    br.close();
+                    JSONObject respJson = new JSONObject(sb.toString());
+                    String text = respJson.getJSONArray("choices").getJSONObject(0)
+                            .getJSONObject("message").getString("content").trim();
+                    if (!text.isEmpty()) {
+                        mainHandler.post(() -> cb.onTextReady(text));
+                        return;
+                    }
+                }
+            } catch (Exception ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+            mainHandler.post(() -> cb.onTextReady(fallbackBody));
+        });
     }
 
     public int getActiveHour() {
