@@ -399,7 +399,7 @@
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
-        <!-- 10-Unit Depletion Alerts & Bale Messenger Card -->
+        <!-- 10-Unit Depletion Alerts & Telegram Messenger Card -->
         <com.google.android.material.card.MaterialCardView
             style="@style/Widget.WaterTank.CardView"
             android:layout_width="match_parent"
@@ -415,7 +415,7 @@
                     style="@style/TextAppearance.WaterTank.SectionHeader"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="هشدارهای تخلیه ۳ مرحله‌ای و پیام‌رسان بله (۱۰ واحد)"
+                    android:text="هشدارهای تخلیه و تلگرام (۱۰ واحد)"
                     android:layout_marginBottom="@dimen/spacing_xs" />
 
                 <TextView
@@ -437,23 +437,23 @@
                     android:text="نمایش نوتیفیکیشن محلی روی گوشی مدیر" />
 
                 <CheckBox
-                    android:id="@+id/cbBaleEnabled"
+                    android:id="@+id/cbTelegramEnabled"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:checked="false"
-                    android:text="ارسال خودکار پیام صرفه‌جویی به گروه بله (Bale)"
+                    android:text="ارسال خودکار پیام صرفه‌جویی به گروه تلگرام"
                     android:layout_marginBottom="@dimen/spacing_s" />
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="توکن ربات بله (Bot Token)"
+                    android:hint="توکن ربات تلگرام (@BotFather Token)"
                     app:endIconMode="password_toggle"
                     android:layout_marginBottom="@dimen/spacing_s">
 
                     <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etBaleToken"
+                        android:id="@+id/etTelegramToken"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:inputType="textPassword" />
@@ -463,21 +463,34 @@
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="آیدی گروه یا کانال بله (Chat ID)"
+                    android:hint="آیدی عددی گروه یا کانال تلگرام (مثال: 1001234567890-)"
                     android:layout_marginBottom="@dimen/spacing_s">
 
                     <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etBaleChatId"
+                        android:id="@+id/etTelegramChatId"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.textfield.TextInputLayout
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="آدرس پروکسی / ورکر کلادفلر (اختیاری - بدون نیاز به VPN)"
+                    android:layout_marginBottom="@dimen/spacing_s">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/etTelegramProxy"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
                 </com.google.android.material.textfield.TextInputLayout>
 
                 <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnTestBale"
+                    android:id="@+id/btnTestTelegram"
                     style="@style/Widget.WaterTank.Button.Outlined"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="ذخیره و تست ارسال پیام به بله" />
+                    android:text="ذخیره و تست ارسال پیام به تلگرام" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

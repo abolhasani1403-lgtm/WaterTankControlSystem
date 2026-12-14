@@ -253,7 +253,7 @@ public class DepletionAlertEngine {
 
     private void dispatchSmartAlert(SmartScheduleManager smartMgr, String title,
                                     String contextEn, String fallbackBody, boolean critical) {
-        BaleNotificationManager notifier = BaleNotificationManager.getInstance(appContext);
+        TelegramNotificationManager notifier = TelegramNotificationManager.getInstance(appContext);
         smartMgr.generateDynamicAlertTextAsync(contextEn, fallbackBody, textFa -> {
             notifier.sendAlert(title, textFa, null);
             AlarmHistory.getInstance().addCustomAlert(title, textFa, critical);
