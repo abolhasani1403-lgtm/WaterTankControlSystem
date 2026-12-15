@@ -48,6 +48,7 @@ void SensorManager::begin() {
   _floatHighValid = true;
   _lastFloatLowChange  = millis();
   _lastFloatHighChange = millis();
+  _lastValidUsMs       = millis();
   _lastValidFloatMs    = millis();
 
   DBG_PRINTLN("[Sensor] Initialized");
@@ -99,15 +100,10 @@ void SensorManager::update() {
   }
 
   if (_mode == SENSOR_MODE_HYBRID) {
-    if (!_usLatchedFallback) {
-      crossCheck();
-      if (_mismatch) {
-        _usLatchedFallback = true;
-        _mismatch = false;
-        _sensorFailFlags |= ALARM_ULTRASONIC_BAD;
-      }
-    } else {
-      _mismatch = false;
+    // Ultrasonic is the primary source in Hybrid mode; only genuine ultrasonic
+    // timeouts/faults (checked above) latch fallback to reed switches.
+    _mismatch = false;
+    if (_usLatchedFallback) {
       _sensorFailFlags |= ALARM_ULTRASONIC_BAD;
     }
   } else {

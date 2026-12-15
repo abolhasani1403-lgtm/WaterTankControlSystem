@@ -349,6 +349,27 @@ void SystemManager::update() {
                         _hasRemoteStatus ? (_remoteStatus.pumpState != 0) : false,
                         _hasRemoteStatus ? (_remoteStatus.flowPulseDetected != 0) : false);
 
+      // Unconditional Overflow Guard: level >= 100% -> immediate emergency shutoff + 30s repeat warning
+      {
+        uint8_t ovPct = _sensors.getLevelPercent();
+        bool pumpActuallyOn = (_hasRemoteStatus && _remoteStatus.pumpState != 0) || _desiredPumpState;
+        static bool prevOverflowActive = false;
+        static uint32_t lastOverflowAlertMs = 0;
+        if (ovPct >= 100 && ovPct != 255 && pumpActuallyOn) {
+          _desiredPumpState = false;
+          _autoPumpState = false;
+          if (!prevOverflowActive || (now - lastOverflowAlertMs >= 30000UL)) {
+            _nrf.sendPumpCmd(PUMP_CMD_FORCE_OFF, REASON_LEVEL_HIGH);
+            _nrf.sendPumpCmd(PUMP_CMD_OFF, REASON_LEVEL_HIGH);
+            sendAlarmJson(ALARM_US_OVERFLOW | ALARM_EMERGENCY, 100);
+            lastOverflowAlertMs = now;
+          }
+          prevOverflowActive = true;
+        } else {
+          prevOverflowActive = false;
+        }
+      }
+
       bool desiredState;
       uint8_t reason;
       if (_safety.computePumpAction(desiredState, reason)) {
@@ -420,6 +441,35 @@ void SystemManager::update() {
             _nrf.sendPumpCmd(_autoPumpState ? PUMP_CMD_ON : PUMP_CMD_OFF,
                              _autoPumpState ? REASON_LEVEL_LOW : REASON_LEVEL_HIGH);
             _lastCmdSentMs = now;
+          }
+        }
+
+        // Smart adaptive flowmeter probe when pump is stopped/dry-run and no intake/set-control sensor is present
+        static uint32_t lastProbeMs = 0;
+        bool hasPreStartSensor = _intakeSensorEnabled || _settings.setControlEnabled;
+        bool pumpOffNow = !_hasRemoteStatus || (_remoteStatus.pumpState == 0);
+        bool inDryRun = _hasRemoteStatus && ((_remoteStatus.alarmFlags & (ALARM_DRY_RUN | ALARM_FLOW_TIMEOUT)) != 0);
+        if (_smartEnabled && _hasTimeSync && !hasPreStartSensor && _settings.flowCheckSec > 0 &&
+            pumpOffNow && (wantOn || inDryRun) && !wantOff && !powerCutNow) {
+          uint8_t h = getCurrentHour();
+          bool cutNow = ((_waterCutMask >> h) & 1u) != 0;
+          uint32_t probeIntervalMs = 30UL * 60000UL;
+          if (!cutNow) {
+            probeIntervalMs = 5UL * 60000UL;
+          } else {
+            bool cutNext1 = ((_waterCutMask >> ((h + 1) % 24)) & 1u) != 0;
+            bool cutNext2 = ((_waterCutMask >> ((h + 2) % 24)) & 1u) != 0;
+            if (!cutNext1 || !cutNext2) probeIntervalMs = 5UL * 60000UL;
+          }
+          if (now - lastProbeMs >= probeIntervalMs) {
+            lastProbeMs = now;
+            if (inDryRun) {
+              _nrf.sendPumpCmd(PUMP_CMD_OFF, 0xFEu); // clear DRY_RUN_FAULT before probing
+            }
+            _nrf.sendPumpCmd(PUMP_CMD_ON, REASON_AUTO_RETRY);
+            _autoPumpState = true;
+            _lastCmdSentMs = now;
+            DBG_PRINTF("[SYS] Smart flowmeter probe ON (interval=%lu min)\n", probeIntervalMs / 60000UL);
           }
         }
       }
@@ -632,6 +682,8 @@ void SystemManager::handleAppJson(const String& json) {
     if (v.length() > 0) _settings.flowPulsePerLiter = (uint16_t)v.toInt();
     v = SimpleJsonParser::getString(data, "flowMinPulses");
     if (v.length() > 0) _settings.flowMinPulses = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "minFlowMlMin");
+    if (v.length() > 0) _settings.minFlowMlMin = (uint16_t)v.toInt();
     v = SimpleJsonParser::getString(data, "setControlEnabled");
     if (v.length() > 0) _settings.setControlEnabled = (v == "true" || v == "1");
     v = SimpleJsonParser::getString(data, "enableWatchdog");
@@ -662,6 +714,7 @@ void SystemManager::handleAppJson(const String& json) {
     cfg.intakeSensorEnabled = _intakeSensorEnabled ? 1 : 0;
     cfg.flowMinPulses       = _settings.flowMinPulses;
     cfg.setControlEnabled   = _settings.setControlEnabled ? 1 : 0;
+    cfg.minFlowMlMin        = _settings.minFlowMlMin;
     _nrf.sendConfigUpdate(cfg);
 
     _ble.sendJson("{\"type\":\"ack\",\"msg\":\"settings_applied\"}");
@@ -726,6 +779,9 @@ void SystemManager::handleAppJson(const String& json) {
     cfg.flowPulsePerLiter   = _settings.flowPulsePerLiter;
     cfg.enableWatchdog      = _settings.enableWatchdog;
     cfg.intakeSensorEnabled = _intakeSensorEnabled ? 1 : 0;
+    cfg.flowMinPulses       = _settings.flowMinPulses;
+    cfg.setControlEnabled   = _settings.setControlEnabled ? 1 : 0;
+    cfg.minFlowMlMin        = _settings.minFlowMlMin;
     _nrf.sendConfigUpdate(cfg);
 
     _ble.sendJson("{\"type\":\"ack\",\"msg\":\"schedule_saved\"}");
@@ -862,6 +918,7 @@ void SystemManager::sendStatus() {
   b.add("pumpActiveHigh",    _settings.pumpActiveHigh != 0);
   b.add("flowPulsePerLiter", (uint32_t)_settings.flowPulsePerLiter);
   b.add("flowMinPulses",     (uint32_t)_settings.flowMinPulses);
+  b.add("minFlowMlMin",      (uint32_t)_settings.minFlowMlMin);
   b.add("setControlEnabled", _settings.setControlEnabled);
   b.add("enableWatchdog",    _settings.enableWatchdog != 0);
   b.add("nrfChannel",        (uint32_t)_settings.nrfChannel);
@@ -971,6 +1028,7 @@ void SystemManager::saveSettingsNvs() {
     _prefs.putUShort("pr", _settings.pumpRetryMin);
     _prefs.putUShort("fp", _settings.flowPulsePerLiter);
     _prefs.putUShort("fmp", _settings.flowMinPulses);
+    _prefs.putUShort("mfl", _settings.minFlowMlMin);
     _prefs.putBool("setc", _settings.setControlEnabled);
     _prefs.putUShort("nt", _settings.nrfTimeoutMs);
     _prefs.putUChar("pa", _settings.pumpActiveHigh);
@@ -998,6 +1056,7 @@ void SystemManager::loadSettingsNvs() {
     _settings.pumpRetryMin      = _prefs.getUShort("pr", _settings.pumpRetryMin);
     _settings.flowPulsePerLiter = _prefs.getUShort("fp", _settings.flowPulsePerLiter);
     _settings.flowMinPulses     = _prefs.getUShort("fmp", _settings.flowMinPulses);
+    _settings.minFlowMlMin      = _prefs.getUShort("mfl", _settings.minFlowMlMin);
     _settings.setControlEnabled = _prefs.getBool("setc", _settings.setControlEnabled);
     _settings.nrfTimeoutMs      = _prefs.getUShort("nt", _settings.nrfTimeoutMs);
     _settings.pumpActiveHigh    = _prefs.getUChar("pa", _settings.pumpActiveHigh);

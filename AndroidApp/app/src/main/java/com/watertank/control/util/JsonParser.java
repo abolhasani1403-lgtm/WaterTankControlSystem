@@ -147,6 +147,7 @@ public final class JsonParser {
                 s.settings.pumpActiveHigh    = cfg.optBoolean("pumpActiveHigh");
                 s.settings.flowPulsePerLiter = cfg.optInt("flowPulsePerLiter");
                 if (cfg.has("flowMinPulses")) s.settings.flowMinPulses = cfg.optInt("flowMinPulses", 1);
+                if (cfg.has("minFlowMlMin")) s.settings.minFlowMlMin = cfg.optInt("minFlowMlMin", Constants.DEFAULT_MIN_FLOW_ML_MIN);
                 if (cfg.has("setControlEnabled")) s.settings.setControlEnabled = cfg.optBoolean("setControlEnabled", false);
                 s.settings.nrfChannel        = cfg.optInt("nrfChannel");
                 s.settings.requireBothAgree  = cfg.optBoolean("requireBothAgree");
@@ -224,6 +225,7 @@ public final class JsonParser {
             d.put("pumpActiveHigh", s.pumpActiveHigh ? 1 : 0);
             d.put("flowPulsePerLiter", s.flowPulsePerLiter);
             d.put("flowMinPulses", Math.max(0, Math.min(65535, s.flowMinPulses)));
+            d.put("minFlowMlMin", Math.max(0, Math.min(65535, s.minFlowMlMin)));
             d.put("setControlEnabled", s.setControlEnabled);
             d.put("enableWatchdog", s.enableWatchdog ? 1 : 0);
             d.put("nrfChannel", s.nrfChannel);

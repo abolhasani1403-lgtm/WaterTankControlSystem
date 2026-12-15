@@ -20,9 +20,9 @@
  *  FIRMWARE VERSION
  * ===================================================================== */
 #define FW_VERSION_MAJOR   3
-#define FW_VERSION_MINOR   5
-#define FW_VERSION_PATCH   4
-#define FW_VERSION_STRING  "3.5.4"
+#define FW_VERSION_MINOR   6
+#define FW_VERSION_PATCH   6
+#define FW_VERSION_STRING  "3.6.6"
 #define FW_BUILD_DATE      "2026-12-15"
 #define FW_AUTHOR          "Ehsan Abolhasani"
 
@@ -107,7 +107,8 @@
  * ===================================================================== */
 #define MAX_PUMP_ON_HOURS      6u     // hard limit (anti-stick)
 #define MIN_PUMP_OFF_SEC       3u     // min off time before restart
-#define FLOW_MIN_PULSES_DEFAULT 1u    // default min pulses/sec (0 = never stop on dry)
+#define FLOW_MIN_PULSES_DEFAULT 1u    // default min pulses/sec (0 = ignore pulse check)
+#define FLOW_MIN_RATE_ML_MIN    200u  // default 0.2 L/min (200 mL/min; 0 = ignore rate check)
 #define VCC_MIN_MV             4500u  // brownout detection threshold
 
 /* ========================================================================

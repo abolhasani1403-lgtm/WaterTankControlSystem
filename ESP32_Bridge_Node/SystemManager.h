@@ -37,6 +37,7 @@ struct AppSettings {
   uint8_t  pumpActiveHigh;
   uint16_t flowPulsePerLiter;
   uint16_t flowMinPulses;
+  uint16_t minFlowMlMin;
   bool     setControlEnabled;
   uint8_t  enableWatchdog;
   uint8_t  nrfChannel;
@@ -61,6 +62,7 @@ struct AppSettings {
     pumpActiveHigh     = 1;
     flowPulsePerLiter  = 450;
     flowMinPulses      = 1;
+    minFlowMlMin       = 200;
     setControlEnabled  = false;
     enableWatchdog     = 1;
     nrfChannel         = NRF_CHANNEL;

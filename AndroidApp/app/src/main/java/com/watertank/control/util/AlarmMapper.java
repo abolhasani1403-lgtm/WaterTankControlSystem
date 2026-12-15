@@ -34,12 +34,14 @@ public class AlarmMapper {
             return "خطای اولتراسونیک — انتقال خودکار به رید سوئیچ‌ها";
         if ((flag & Constants.ALARM_CONFIG_ERROR) != 0)
             return "خطای پیکربندی";
+        if ((flag & Constants.ALARM_US_OVERFLOW) != 0 && (flag & Constants.ALARM_EMERGENCY) != 0)
+            return "هشدار اضطراری: سطح مخزن ۱۰۰٪+ است! پمپ را خاموش کنید";
         if ((flag & Constants.ALARM_EMERGENCY) != 0)
             return "خاموش اضطراری";
         if ((flag & Constants.ALARM_US_LOW_LEVEL) != 0)
             return "سطح بحرانی اولتراسونیک";
         if ((flag & Constants.ALARM_US_OVERFLOW) != 0)
-            return "سرریز مخزن (اولتراسونیک)";
+            return "سرریز مخزن (سطح ۱۰۰٪+)";
         return "آلارم ناشناخته (0x" + Integer.toHexString(flag) + ")";
     }
 

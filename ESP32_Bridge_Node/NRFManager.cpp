@@ -162,7 +162,7 @@ bool NRFManager::sendConfigUpdate(const ConfigUpdatePayload& cfg) {
              String(cfg.nrfTimeoutMs) + "," + String(cfg.flowPulsePerLiter) + "," +
              String(cfg.pumpActiveHigh) + "," + String(cfg.enableWatchdog) + "," +
              String(cfg.intakeSensorEnabled) + "," + String(cfg.flowMinPulses) + "," +
-             String(cfg.setControlEnabled);
+             String(cfg.setControlEnabled) + "," + String(cfg.minFlowMlMin);
   printWithChecksum(Serial1, p);
   return true;
 }

@@ -195,6 +195,7 @@ static void applyConfig(const ConfigUpdatePayload& cfg) {
   }
   g_intakeSensorEnabled = (cfg.intakeSensorEnabled != 0);
   g_flowMeter.setMinPulses(cfg.flowMinPulses);
+  g_flowMeter.setMinFlowMlMin(cfg.minFlowMlMin);
   g_setControlEnabled = (cfg.setControlEnabled != 0);
 }
 
@@ -275,8 +276,9 @@ void loop() {
     g_sensorData = sd;
     g_hasSensorData = true;
 
-    // Local safety check: overflow reed switch or mismatch forces pump off
-    if ((sd.sensorMode != SENSOR_MODE_ULTRASONIC) && sd.floatHighState && g_pump.isPumpOn()) {
+    // Local safety check: level >= 100% or overflow reed switch forces pump off immediately
+    if ((sd.levelPercent >= 100 && sd.levelPercent != 255 && g_pump.isPumpOn()) ||
+        ((sd.sensorMode != SENSOR_MODE_ULTRASONIC) && sd.floatHighState && g_pump.isPumpOn())) {
       g_pump.requestOff(REASON_LEVEL_HIGH);
     }
     if (sd.mismatch && g_pump.isPumpOn()) {

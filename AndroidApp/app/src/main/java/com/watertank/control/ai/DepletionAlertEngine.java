@@ -59,6 +59,7 @@ public class DepletionAlertEngine {
 
     private boolean sentUsHigh = false;
     private long lastSlowFillAlertMs = 0L;
+    private long lastOverflowAlertMs = 0L;
 
     private float lastPct = 100f;
     private float lastDrainRatePctPerHour = 8f;
@@ -109,6 +110,7 @@ public class DepletionAlertEngine {
 
         sentUsHigh = false;
         lastSlowFillAlertMs = 0L;
+        lastOverflowAlertMs = 0L;
     }
 
     public synchronized void resetDailyAlertsForNewCycle() {
@@ -122,6 +124,7 @@ public class DepletionAlertEngine {
         lastPreOutageAlertMs = 0L;
         sentUsHigh = false;
         lastSlowFillAlertMs = 0L;
+        lastOverflowAlertMs = 0L;
         highestStageSent = -1;
         cutActive = false;
     }
@@ -139,6 +142,20 @@ public class DepletionAlertEngine {
         boolean powerCutNow = smartMgr.isPowerCutAt(activeHour);
         float pct = t.levelPct;
         lastPct = pct;
+
+        // ---- 0) Emergency 100%+ Overflow Guard: repeat every 30s if pump stays ON ----
+        if (pct >= 100f && t.pumpState) {
+            if (lastOverflowAlertMs == 0L || (nowMs - lastOverflowAlertMs) >= 30_000L) {
+                lastOverflowAlertMs = nowMs;
+                String overflowMsg = String.format(Locale.US,
+                        "هشدار اضطراری: سطح آب مخزن %.0f%% (۱۰۰٪ یا بیشتر) است اما پمپ هنوز روشن است! لطفاً فوراً پمپ را خاموش کنید.", pct);
+                dispatchSmartAlert(smartMgr, "هشدار اضطراری: سرریز مخزن (۱۰۰٪+)",
+                        "Emergency: tank level is >=100% and pump is still ON. Ask user immediately in Persian to turn OFF the pump.",
+                        overflowMsg, false, true);
+            }
+        } else {
+            lastOverflowAlertMs = 0L;
+        }
 
         // ---- 1) Pump OFF transition: ignore normal cycling; alert ONLY on dry-run/intake-cut or manual stop ----
         if (!pumpStateInitialized) {

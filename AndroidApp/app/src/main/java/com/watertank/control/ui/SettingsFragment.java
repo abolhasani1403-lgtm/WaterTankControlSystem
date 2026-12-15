@@ -38,7 +38,7 @@ public class SettingsFragment extends Fragment {
     private SwitchMaterial cbFlowSensorEnabled;
     private TextInputEditText etTankHeight, etTankDiameter, etSensorOffset, etFullDist;
     private TextInputEditText etOffset, etCalibration, etLowLevel, etHighLevel;
-    private TextInputEditText etFlowCheck, etFlowMinPulses, etRetryMin, etFlowPulse, etNrfTimeout, etNrfChannel;
+    private TextInputEditText etFlowCheck, etFlowMinPulses, etMinFlowLpm, etRetryMin, etFlowPulse, etNrfTimeout, etNrfChannel;
     private TextInputEditText etUsMinDist, etUsMaxDist, etUsAlarmLowPct, etUsAlarmHighPct, etHallHighDist, etNewAdminPin;
     private TextView tvHallLowDistInfo;
     private MaterialButton btnApply, btnChangeAdminPin;
@@ -76,6 +76,7 @@ public class SettingsFragment extends Fragment {
         etHighLevel = v.findViewById(R.id.etHighLevel);
         etFlowCheck = v.findViewById(R.id.etFlowCheck);
         etFlowMinPulses = v.findViewById(R.id.etFlowMinPulses);
+        etMinFlowLpm = v.findViewById(R.id.etMinFlowLpm);
         etNewAdminPin = v.findViewById(R.id.etNewAdminPin);
         etRetryMin = v.findViewById(R.id.etRetryMin);
         etFlowPulse = v.findViewById(R.id.etFlowPulse);
@@ -153,6 +154,7 @@ public class SettingsFragment extends Fragment {
         etFlowCheck.setEnabled(settings.flowSensorEnabled);
         etFlowCheck.setText(String.valueOf(settings.flowCheckSec));
         etFlowMinPulses.setText(String.valueOf(settings.flowMinPulses));
+        etMinFlowLpm.setText(String.format(java.util.Locale.US, "%.2f", settings.minFlowMlMin / 1000.0));
         etRetryMin.setText(String.valueOf(settings.pumpRetryMin));
         etFlowPulse.setText(String.valueOf(settings.flowPulsePerLiter));
         etNrfTimeout.setText(String.valueOf(settings.nrfTimeoutMs));
@@ -195,6 +197,10 @@ public class SettingsFragment extends Fragment {
         settings.setControlEnabled = cbSetControlEnabled.isChecked();
         try { settings.flowCheckSec = parseInt(etFlowCheck); } catch (Exception ignored) {}
         try { settings.flowMinPulses = Math.max(0, Math.min(65535, parseInt(etFlowMinPulses))); } catch (Exception ignored) {}
+        try {
+            double lpm = Double.parseDouble(etMinFlowLpm.getText().toString().trim().replace(',', '.'));
+            settings.minFlowMlMin = (int) Math.max(0, Math.min(65535, Math.round(lpm * 1000.0)));
+        } catch (Exception ignored) {}
         try { settings.pumpRetryMin = parseInt(etRetryMin); } catch (Exception ignored) {}
         try { settings.flowPulsePerLiter = parseInt(etFlowPulse); } catch (Exception ignored) {}
         try { settings.nrfTimeoutMs = parseInt(etNrfTimeout); } catch (Exception ignored) {}

@@ -80,6 +80,7 @@ public final class Constants {
     public static final String PREF_PUMP_ACTIVE_HIGH = "pump_active_high";
     public static final String PREF_FLOW_PULSE = "flow_pulse_per_liter";
     public static final String PREF_FLOW_MIN_PULSES = "flow_min_pulses";
+    public static final String PREF_MIN_FLOW_ML_MIN = "min_flow_ml_min";
     public static final String PREF_SET_CONTROL_EN = "set_control_enabled";
     public static final String PREF_ENABLE_WATCHDOG = "enable_watchdog";
     public static final String PREF_NRF_CHANNEL = "nrf_channel";
@@ -109,6 +110,7 @@ public final class Constants {
     public static final boolean DEFAULT_PUMP_ACTIVE_HIGH = true;
     public static final int DEFAULT_FLOW_PULSE = 450;
     public static final int DEFAULT_FLOW_MIN_PULSES = 1;
+    public static final int DEFAULT_MIN_FLOW_ML_MIN = 200;
     public static final boolean DEFAULT_SET_CONTROL_EN = false;
     public static final boolean DEFAULT_ENABLE_WATCHDOG = true;
     public static final int DEFAULT_NRF_CHANNEL = 76;
@@ -131,5 +133,5 @@ public final class Constants {
     // Developer info
     public static final String DEVELOPER_NAME = "احسان ابوالحسنی";
     public static final String DEVELOPER_NAME_EN = "Ehsan Abolhasani";
-    public static final String APP_VERSION = "3.5.4";
+    public static final String APP_VERSION = "3.6.6";
 }
