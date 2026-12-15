@@ -100,7 +100,12 @@ public class DiagnosticsFragment extends Fragment implements BLEConnectionManage
             tvNrfQuality.setText(t.nrfQuality + "%");
             progressNrf.setProgress(t.nrfQuality);
             tvRssi.setText(t.rssi + " dBm");
-            tvLastRx.setText("آخرین دریافت: " + (t.uptimeMs / 1000) + "s پیش");
+            long sec = t.uptimeMs / 1000;
+            tvUptime.setText(String.format(java.util.Locale.US, "%02d:%02d:%02d",
+                    sec / 3600, (sec % 3600) / 60, sec % 60));
+            if ("-".equals(tvLastRx.getText().toString())) {
+                tvLastRx.setText("هم‌اکنون");
+            }
 
             // Sensor status block
             StringBuilder sb = new StringBuilder();
@@ -128,7 +133,13 @@ public class DiagnosticsFragment extends Fragment implements BLEConnectionManage
 
     @Override
     public void onStatus(SystemStatus s) {
-        // Could update some fields here too
+        handler.post(() -> {
+            if (s.nrfLastRxMs < 1000) {
+                tvLastRx.setText(s.nrfLastRxMs + " ms پیش");
+            } else {
+                tvLastRx.setText(String.format(java.util.Locale.US, "%.1f s پیش", s.nrfLastRxMs / 1000.0));
+            }
+        });
     }
 
     @Override
@@ -152,7 +163,11 @@ public class DiagnosticsFragment extends Fragment implements BLEConnectionManage
             tvNrfQuality.setText(d.nrfQuality + "%");
             progressNrf.setProgress(d.nrfQuality);
             tvRssi.setText(d.nrfRssi + " dBm");
-            tvLastRx.setText(d.nrfLastRxMs + " ms پیش");
+            if (d.nrfLastRxMs < 1000) {
+                tvLastRx.setText(d.nrfLastRxMs + " ms پیش");
+            } else {
+                tvLastRx.setText(String.format(java.util.Locale.US, "%.1f s پیش", d.nrfLastRxMs / 1000.0));
+            }
 
             StringBuilder err = new StringBuilder();
             err.append("TX Total: ").append(d.nrfTxTotal).append("\n");
