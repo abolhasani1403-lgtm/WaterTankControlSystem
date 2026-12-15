@@ -176,9 +176,14 @@ static void pollNrf() {
       sendEspLine("$A," + String(ap.alarmFlags) + "," + String(ap.alarmCode));
     }
   }
+  static bool prevNrfOk = false;
   if (millis() - g_lastNrfRx > NRF_TIMEOUT_MS) {
     g_nrfOk = false;
   }
+  if (!g_nrfOk && prevNrfOk) {
+    sendEspLine("$A," + String(ALARM_NRF_TIMEOUT | ALARM_EMERGENCY) + ",1");
+  }
+  prevNrfOk = g_nrfOk;
 }
 
 static void handleEspLine(const String& line) {

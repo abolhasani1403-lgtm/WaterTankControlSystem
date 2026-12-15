@@ -283,14 +283,24 @@ void SystemManager::update() {
       }
       _sensors.update();
 
-      // Update NRF state
+      // Edge-triggered notification when Hybrid mode falls back to reed switches
+      static uint16_t prevSensorFails = 0;
+      uint16_t curSensorFails = _sensors.getSensorFailFlags();
+      if ((curSensorFails & ALARM_ULTRASONIC_BAD) && !(prevSensorFails & ALARM_ULTRASONIC_BAD)) {
+        sendAlarmJson(ALARM_ULTRASONIC_BAD, 0);
+      }
+      prevSensorFails = curSensorFails;
+
+      // Update NRF state: if link is lost, force pump off and notify app
       if (_nrf.isLinkUp()) {
         _nrfState = ConnectionState::CONNECTED;
       } else {
         _nrfState = ConnectionState::DISCONNECTED;
+        _desiredPumpState = false;
+        _nrf.sendPumpCmd(PUMP_CMD_FORCE_OFF, REASON_NRF_TIMEOUT);
+        sendAlarmJson(ALARM_NRF_TIMEOUT | ALARM_EMERGENCY, 1);
         _state = SystemState::APP_CONNECTED;
-        DBG_PRINTLN("[SYS] State: APP_CONNECTED - NRF link lost during operation");
-        // Force pump off via safety (we can't send command without NRF)
+        DBG_PRINTLN("[SYS] State: APP_CONNECTED - NRF link lost, emergency pump off");
         break;
       }
 
@@ -507,7 +517,7 @@ void SystemManager::buildSensorData(SensorDataPayload& out) {
   out.ultrasonicMm     = _sensors.getUltrasonicMm();
   out.levelMm          = _sensors.getLevelMm();
   out.levelPercent     = _sensors.getLevelPercent();
-  out.mismatch         = (_sensors.hasMismatch() && _settings.requireBothAgree) ? 1 : 0;
+  out.mismatch         = 0;
   out.sensorFailFlag   = _sensors.getSensorFailFlags() & 0xFF;  // lower byte
 }
 

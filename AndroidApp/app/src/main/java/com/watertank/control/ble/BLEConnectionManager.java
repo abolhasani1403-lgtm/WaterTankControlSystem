@@ -46,6 +46,7 @@ public class BLEConnectionManager implements BLEManager.Listener {
     private Telemetry lastTelemetry = Telemetry.empty();
     private SystemStatus lastStatus = SystemStatus.empty();
     private Diagnostics lastDiagnostics = new Diagnostics();
+    private int prevTelemetryAlarms = 0;
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -115,11 +116,16 @@ public class BLEConnectionManager implements BLEManager.Listener {
                 for (DataListener l : new ArrayList<>(listeners)) {
                     l.onTelemetry(lastTelemetry);
                 }
-                if (lastTelemetry.alarms != 0) {
+                int newAlarmBits = lastTelemetry.alarms & ~prevTelemetryAlarms;
+                if (newAlarmBits != 0) {
                     AlarmEvent e = new AlarmEvent(
-                        lastTelemetry.alarms, 0, System.currentTimeMillis());
+                        newAlarmBits, 0, System.currentTimeMillis());
                     AlarmHistory.getInstance().add(e);
+                    for (DataListener l : new ArrayList<>(listeners)) {
+                        l.onAlarm(e);
+                    }
                 }
+                prevTelemetryAlarms = lastTelemetry.alarms;
                 break;
             }
             case JsonParser.MSG_STATUS: {

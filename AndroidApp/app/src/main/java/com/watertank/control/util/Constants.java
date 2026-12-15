@@ -131,5 +131,5 @@ public final class Constants {
     // Developer info
     public static final String DEVELOPER_NAME = "احسان ابوالحسنی";
     public static final String DEVELOPER_NAME_EN = "Ehsan Abolhasani";
-    public static final String APP_VERSION = "3.4.3";
+    public static final String APP_VERSION = "3.5.4";
 }

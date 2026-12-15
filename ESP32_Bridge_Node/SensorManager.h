@@ -54,7 +54,7 @@ public:
   uint16_t getSensorFailFlags() const { return _sensorFailFlags; }
 
   /// Set sensor mode (from app)
-  void setSensorMode(SensorMode mode) { _mode = mode; }
+  void setSensorMode(SensorMode mode) { if (_mode != mode) { _mode = mode; _usLatchedFallback = false; _mismatch = false; } }
   void setHallHighDist(uint16_t distMm) { _hallHighDistMm = distMm; }
 
   /// Set tank parameters (from app)
@@ -66,7 +66,7 @@ public:
   SensorMode getMode() const { return _mode; }
 
   /// Reset alarm flags (called after alarm acknowledged)
-  void resetAlarms() { _sensorFailFlags = 0; _mismatch = false; }
+  void resetAlarms() { _sensorFailFlags = 0; _mismatch = false; _usLatchedFallback = false; }
   void setRemoteInputs(uint16_t usMm, bool usValid, bool fLow, bool fHigh) {
     _remoteUsMm = usMm; _remoteUsValid = usValid; _remoteFloatLow = fLow; _remoteFloatHigh = fHigh; _hasRemote = true;
   }
@@ -94,6 +94,7 @@ private:
   bool     _floatLowValid;
   bool     _floatHighValid;
   bool     _mismatch;
+  bool     _usLatchedFallback;
   uint16_t _sensorFailFlags;
 
   // ---- Debounce state ----

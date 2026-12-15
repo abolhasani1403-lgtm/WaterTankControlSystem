@@ -11,7 +11,7 @@ public class AlarmMapper {
     public static String getName(int flag) {
         if (flag == 0) return "بدون آلارم";
         if ((flag & Constants.ALARM_NRF_TIMEOUT) != 0)
-            return "قطع ارتباط NRF";
+            return "قطع ارتباط فرستنده و گیرنده — خاموشی اضطراری پمپ";
         if ((flag & Constants.ALARM_WATCHDOG_RESET) != 0)
             return "ریست Watchdog";
         if ((flag & Constants.ALARM_DRY_RUN) != 0)
@@ -31,7 +31,7 @@ public class AlarmMapper {
         if ((flag & Constants.ALARM_SYSTEM) != 0)
             return "خطای سیستم";
         if ((flag & Constants.ALARM_ULTRASONIC_BAD) != 0)
-            return "داده نامعتبر اولتراسونیک";
+            return "خطای اولتراسونیک — انتقال خودکار به رید سوئیچ‌ها";
         if ((flag & Constants.ALARM_CONFIG_ERROR) != 0)
             return "خطای پیکربندی";
         if ((flag & Constants.ALARM_EMERGENCY) != 0)

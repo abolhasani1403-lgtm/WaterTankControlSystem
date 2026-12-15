@@ -80,20 +80,7 @@ bool SafetyManager::computePumpAction(bool& desiredState, uint8_t& reason) {
     return actionNeeded;
   }
 
-  // --- Priority 2: Sensor mismatch / failure ---
-  if (_mismatch) {
-    _alarms |= ALARM_MISMATCH;
-    if (_requireBothAgree && _mode == SENSOR_MODE_HYBRID) {
-      // In hybrid require-both mode, mismatch => pump off
-      if (_pumpRemote || _lastDesiredState) {
-        desiredState = false;
-        reason = REASON_MISMATCH;
-        actionNeeded = true;
-      }
-      _lastDesiredState = desiredState;
-      return actionNeeded;
-    }
-  }
+  // --- Priority 2: Sensor failure (mismatch alarm removed; hybrid falls back to reed switches) ---
 
   if (_alarms & ALARM_SENSOR_FAIL) {
     if (_pumpRemote || _lastDesiredState) {

@@ -16,6 +16,7 @@ SensorManager::SensorManager()
   , _floatLowValid(false)
   , _floatHighValid(false)
   , _mismatch(false)
+  , _usLatchedFallback(false)
   , _sensorFailFlags(0)
   , _rawFloatLow(false)
   , _rawFloatHigh(false)
@@ -85,6 +86,7 @@ void SensorManager::update() {
       _usValid = false;
       if (_mode == SENSOR_MODE_ULTRASONIC || _mode == SENSOR_MODE_HYBRID) {
         _sensorFailFlags |= ALARM_ULTRASONIC_BAD;
+        if (_mode == SENSOR_MODE_HYBRID) _usLatchedFallback = true;
       }
     }
   }
@@ -97,12 +99,20 @@ void SensorManager::update() {
   }
 
   if (_mode == SENSOR_MODE_HYBRID) {
-    crossCheck();
-    if (_mismatch) {
+    if (!_usLatchedFallback) {
+      crossCheck();
+      if (_mismatch) {
+        _usLatchedFallback = true;
+        _mismatch = false;
+        _sensorFailFlags |= ALARM_ULTRASONIC_BAD;
+      }
+    } else {
+      _mismatch = false;
       _sensorFailFlags |= ALARM_ULTRASONIC_BAD;
     }
   } else {
     _mismatch = false;
+    _usLatchedFallback = false;
   }
 
   computeLevel();
@@ -212,7 +222,7 @@ void SensorManager::computeLevel() {
       // If ultrasonic is valid AND agrees with reed switches (_mismatch == false), use ultrasonic.
       // If ultrasonic faults or gives mismatched/erroneous readings, take ultrasonic out of service
       // and seamlessly fall back to the reed switches for level control.
-      if (_usValid && !_mismatch) {
+      if (_usValid && !_usLatchedFallback) {
         int32_t lv = static_cast<int32_t>(sensorToEmptyMm)
                    - static_cast<int32_t>(_ultrasonicMm)
                    + static_cast<int32_t>(_offsetMm);
@@ -279,12 +289,9 @@ void SensorManager::crossCheck() {
     mismatch = true;
   }
 
+  // Never emit ALARM_MISMATCH (0x40); hybrid mode latches to reed switches instead
   _mismatch = mismatch;
-  if (mismatch) {
-    _sensorFailFlags |= ALARM_MISMATCH;
-  } else {
-    _sensorFailFlags &= ~ALARM_MISMATCH;
-  }
+  _sensorFailFlags &= ~ALARM_MISMATCH;
 }
 
 void SensorManager::setTankParams(uint16_t heightMm, uint16_t diameterMm,

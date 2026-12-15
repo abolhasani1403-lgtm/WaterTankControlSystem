@@ -298,10 +298,12 @@ void loop() {
     sendStatusToEsp32();
   }
 
-  // If NRF link is down AND pump is on, force pump off (safety priority #1)
-  if (!g_nrf.isLinkUp() && g_pump.isPumpOn()) {
+  // If NRF link is down, force pump off in ANY active/retry state (safety priority #1)
+  if (!g_nrf.isLinkUp() &&
+      g_pump.getState() != PumpController::State::OFF &&
+      g_pump.getState() != PumpController::State::FAULT) {
     g_pump.emergencyOff(REASON_NRF_TIMEOUT);
-    g_nrf.sendAlarm(ALARM_NRF_TIMEOUT, 0);
+    g_nrf.sendAlarm(ALARM_NRF_TIMEOUT | ALARM_EMERGENCY, 1);
   }
 
   // Intake water presence protection (used when Set-Control is NOT replacing it)
