@@ -258,7 +258,10 @@ void loop() {
     g_sensorData = sd;
     g_hasSensorData = true;
 
-    // Local safety check: if sensor data says mismatch and pump on, force off
+    // Local safety check: overflow reed switch or mismatch forces pump off
+    if ((sd.sensorMode != SENSOR_MODE_ULTRASONIC) && sd.floatHighState && g_pump.isPumpOn()) {
+      g_pump.requestOff(REASON_LEVEL_HIGH);
+    }
     if (sd.mismatch && g_pump.isPumpOn()) {
       g_pump.emergencyOff(REASON_MISMATCH);
       g_nrf.sendAlarm(ALARM_MISMATCH, 0);

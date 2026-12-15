@@ -161,6 +161,7 @@ public class SettingsFragment extends Fragment {
     }
 
     private void applySettings() {
+        if (!isAdded() || getContext() == null) return;
         // Read from UI
         int checkedId = toggleMode.getCheckedButtonId();
         if (checkedId == R.id.btnModeUs) settings.sensorMode = 0;

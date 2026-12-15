@@ -20,9 +20,9 @@
  *  FIRMWARE VERSION
  * ===================================================================== */
 #define FW_VERSION_MAJOR   2
-#define FW_VERSION_MINOR   0
+#define FW_VERSION_MINOR   4
 #define FW_VERSION_PATCH   0
-#define FW_VERSION_STRING  "2.1.0"
+#define FW_VERSION_STRING  "2.4.0"
 #define FW_BUILD_DATE      "2026-07-07"
 #define FW_AUTHOR          "Ehsan Abolhasani"
 
@@ -31,7 +31,7 @@
  * ===================================================================== */
 
 /* Pump control relay (Active High by default) */
-#define PIN_PUMP_RELAY     (4)    // Digital pin 4 -> relay IN
+#define PIN_PUMP_RELAY     (5)    // Digital pin 4 -> relay IN
 #define PUMP_ACTIVE_HIGH   true   // true: HIGH=ON, false: LOW=ON
 
 /* YF-S201 Flow meter */
@@ -50,7 +50,7 @@
  */
 
 /* Intake water presence sensor (Low-pressure switch or XKC-Y25 before pump) */
-#define PIN_INTAKE_SENSOR  (5)    // Digital pin 5 (INPUT_PULLUP)
+#define PIN_INTAKE_SENSOR  (4)    // Digital pin 5 (INPUT_PULLUP)
 #define INTAKE_SENSOR_ENABLED false // Can also be enabled dynamically from ESP32/App
 #define INTAKE_ACTIVE_LOW  true   // true: LOW=water present (switch closed to GND)
 
@@ -67,9 +67,9 @@
 /* ========================================================================
  *  NRF24L01 RADIO PARAMETERS (must match ESP32)
  * ===================================================================== */
-#define NRF_CHANNEL         76u
-#define NRF_PA_LEVEL        RF24_PA_LOW
-#define NRF_DATA_RATE       RF24_1MBPS
+#define NRF_CHANNEL         108u
+#define NRF_PA_LEVEL        RF24_PA_MAX
+#define NRF_DATA_RATE       RF24_250KBPS
 #define NRF_CRC_LENGTH      RF24_CRC_16
 #define NRF_PIPE_ADDR_LEN   5u
 #define NRF_READ_PIPE_NUM   1u
@@ -80,7 +80,7 @@
 #define NRF_PIPE_ADDR_P1    {0xDD,0xDD,0xDD,0xDD,0xDD}
 
 #define NRF_PAYLOAD_SIZE_CFG 32u
-#define NRF_RETRY_DELAY      5u
+#define NRF_RETRY_DELAY      15u
 #define NRF_RETRY_COUNT      15u
 #define NRF_TIMEOUT_MS       3000u
 #define NRF_HEARTBEAT_RSP_MS 5000u
