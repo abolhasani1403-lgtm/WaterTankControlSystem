@@ -196,6 +196,9 @@ static void applyConfig(const ConfigUpdatePayload& cfg) {
   g_intakeSensorEnabled = (cfg.intakeSensorEnabled != 0);
   g_flowMeter.setMinPulses(cfg.flowMinPulses);
   g_flowMeter.setMinFlowMlMin(cfg.minFlowMlMin);
+  if (cfg.radioPendingFlag == 1 && cfg.nrfChannel <= 125) {
+    g_nrf.stageRadioConfig(cfg.nrfChannel, cfg.nrfPaLevel, cfg.nrfDataRate);
+  }
   g_setControlEnabled = (cfg.setControlEnabled != 0);
 }
 
@@ -281,10 +284,7 @@ void loop() {
         ((sd.sensorMode != SENSOR_MODE_ULTRASONIC) && sd.floatHighState && g_pump.isPumpOn())) {
       g_pump.requestOff(REASON_LEVEL_HIGH);
     }
-    if (sd.mismatch && g_pump.isPumpOn()) {
-      g_pump.emergencyOff(REASON_MISMATCH);
-      g_nrf.sendAlarm(ALARM_MISMATCH, 0);
-    }
+    // Hybrid mismatch removed: ultrasonic fault fallback handled on ESP32
   }
 
   // Process config updates

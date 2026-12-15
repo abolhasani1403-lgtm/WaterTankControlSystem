@@ -1,5 +1,7 @@
 package com.watertank.control.model;
 
+import com.watertank.control.util.Constants;
+
 /**
  * Full system status (received on request).
  * Author: Ehsan Abolhasani (احسان ابوالحسنی)
@@ -37,6 +39,10 @@ public class SystemStatus {
     public long    nrfTxAttempts;
     public long    nrfTxFailures;
     public long    nrfRxCount;
+    public int     activeChannel  = Constants.DEFAULT_NRF_CHANNEL;
+    public int     activePaLevel  = Constants.DEFAULT_NRF_PA_LEVEL;
+    public int     activeDataRate = Constants.DEFAULT_NRF_DATA_RATE;
+    public boolean nrfPending     = false;
 
     // Remote (Arduino) block
     public boolean pumpState;

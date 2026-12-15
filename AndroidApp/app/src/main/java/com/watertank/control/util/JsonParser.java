@@ -146,10 +146,15 @@ public final class JsonParser {
                 s.settings.nrfTimeoutMs      = cfg.optInt("nrfTimeoutMs");
                 s.settings.pumpActiveHigh    = cfg.optBoolean("pumpActiveHigh");
                 s.settings.flowPulsePerLiter = cfg.optInt("flowPulsePerLiter");
-                if (cfg.has("flowMinPulses")) s.settings.flowMinPulses = cfg.optInt("flowMinPulses", 1);
                 if (cfg.has("minFlowMlMin")) s.settings.minFlowMlMin = cfg.optInt("minFlowMlMin", Constants.DEFAULT_MIN_FLOW_ML_MIN);
                 if (cfg.has("setControlEnabled")) s.settings.setControlEnabled = cfg.optBoolean("setControlEnabled", false);
-                s.settings.nrfChannel        = cfg.optInt("nrfChannel");
+                s.settings.nrfChannel        = cfg.optInt("nrfChannel", Constants.DEFAULT_NRF_CHANNEL);
+                s.settings.nrfPaLevel        = cfg.optInt("nrfPaLevel", Constants.DEFAULT_NRF_PA_LEVEL);
+                s.settings.nrfDataRate       = cfg.optInt("nrfDataRate", Constants.DEFAULT_NRF_DATA_RATE);
+                s.activeChannel              = cfg.optInt("activeChannel", s.settings.nrfChannel);
+                s.activePaLevel              = cfg.optInt("activePaLevel", s.settings.nrfPaLevel);
+                s.activeDataRate             = cfg.optInt("activeDataRate", s.settings.nrfDataRate);
+                s.nrfPending                 = cfg.optBoolean("nrfPending", false);
                 s.settings.requireBothAgree  = cfg.optBoolean("requireBothAgree");
                 s.settings.autoControlEnabled= cfg.optBoolean("autoControl");
             }
@@ -181,6 +186,10 @@ public final class JsonParser {
             d.nrfQuality  = data.optInt("nrfQuality");
             d.nrfRssi     = data.optInt("nrfRssi");
             d.nrfLastRxMs = data.optLong("nrfLastRxMs");
+            d.nrfChannel  = data.optInt("nrfChannel", Constants.DEFAULT_NRF_CHANNEL);
+            d.nrfPaLevel  = data.optInt("nrfPaLevel", Constants.DEFAULT_NRF_PA_LEVEL);
+            d.nrfDataRate = data.optInt("nrfDataRate", Constants.DEFAULT_NRF_DATA_RATE);
+            d.nrfPending  = data.optBoolean("nrfPending", false);
             d.alarms      = data.optInt("alarms");
         } catch (JSONException ignored) {}
         return d;
@@ -224,11 +233,12 @@ public final class JsonParser {
             d.put("nrfTimeoutMs", s.nrfTimeoutMs);
             d.put("pumpActiveHigh", s.pumpActiveHigh ? 1 : 0);
             d.put("flowPulsePerLiter", s.flowPulsePerLiter);
-            d.put("flowMinPulses", Math.max(0, Math.min(65535, s.flowMinPulses)));
             d.put("minFlowMlMin", Math.max(0, Math.min(65535, s.minFlowMlMin)));
             d.put("setControlEnabled", s.setControlEnabled);
             d.put("enableWatchdog", s.enableWatchdog ? 1 : 0);
             d.put("nrfChannel", s.nrfChannel);
+            d.put("nrfPaLevel", s.nrfPaLevel);
+            d.put("nrfDataRate", s.nrfDataRate);
             d.put("requireBothAgree", s.requireBothAgree);
             d.put("autoControlEnabled", s.autoControlEnabled);
             o.put("data", d);

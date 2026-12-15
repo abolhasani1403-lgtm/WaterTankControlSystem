@@ -33,6 +33,10 @@ NRFManager::NRFManager()
   , _txAttempts(0)
   , _txFailures(0)
   , _rxCount(0)
+  , _activeChannel(108)
+  , _activePaLevel(3)
+  , _activeDataRate(0)
+  , _radioPending(false)
   , _hasNewStatus(false)
   , _hasNewAlarm(false)
   , _hasRemoteSensors(false)
@@ -85,10 +89,10 @@ void NRFManager::update() {
 
 void NRFManager::parseLine(const String& line) {
   if (line.startsWith("$S,")) {
-    long vals[15] = {0};
+    long vals[19] = {0};
     int idx = 0;
     int start = 3;
-    while (idx < 15 && start <= (int)line.length()) {
+    while (idx < 19 && start <= (int)line.length()) {
       int comma = line.indexOf(',', start);
       String tok = (comma >= 0) ? line.substring(start, comma) : line.substring(start);
       vals[idx++] = tok.toInt();
@@ -117,6 +121,12 @@ void NRFManager::parseLine(const String& line) {
       _lastStatus.nrfQuality         = (uint8_t)vals[12];
       _lastStatus.supplyMv           = (uint16_t)vals[13];
       _lastStatus.intakeWaterPresent = (uint8_t)vals[14];
+      if (idx >= 19) {
+        _activeChannel  = (uint8_t)vals[15];
+        _activePaLevel  = (uint8_t)vals[16];
+        _activeDataRate = (uint8_t)vals[17];
+        _radioPending   = (vals[18] != 0);
+      }
       _hasNewStatus = true;
 
       if (unoNrfOk) {
@@ -162,7 +172,9 @@ bool NRFManager::sendConfigUpdate(const ConfigUpdatePayload& cfg) {
              String(cfg.nrfTimeoutMs) + "," + String(cfg.flowPulsePerLiter) + "," +
              String(cfg.pumpActiveHigh) + "," + String(cfg.enableWatchdog) + "," +
              String(cfg.intakeSensorEnabled) + "," + String(cfg.flowMinPulses) + "," +
-             String(cfg.setControlEnabled) + "," + String(cfg.minFlowMlMin);
+             String(cfg.setControlEnabled) + "," + String(cfg.minFlowMlMin) + "," +
+             String(cfg.nrfChannel) + "," + String(cfg.nrfPaLevel) + "," +
+             String(cfg.nrfDataRate) + "," + String(cfg.radioPendingFlag);
   printWithChecksum(Serial1, p);
   return true;
 }

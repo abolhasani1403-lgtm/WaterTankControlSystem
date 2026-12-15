@@ -10,6 +10,7 @@
 #include <Arduino.h>
 #include <SPI.h>
 #include <RF24.h>
+#include <EEPROM.h>
 #include "Config.h"
 #include "Protocol.h"
 
@@ -53,6 +54,10 @@ public:
   /// Total packets sent
   uint32_t getTxCount() const { return _txCount; }
 
+  /// Stage new radio params (saved to EEPROM immediately, applied on NRF disconnect)
+  void stageRadioConfig(uint8_t ch, uint8_t pa, uint8_t dr);
+  void applyRadioConfig(uint8_t ch, uint8_t pa, uint8_t dr);
+
 private:
   bool sendPacket(uint8_t msgType, const uint8_t* payload, uint8_t payloadLen);
   void handlePacket(const NRFPacket& pkt);
@@ -63,6 +68,14 @@ private:
   bool     _linkUp;
   uint8_t  _quality;
   uint32_t _lastRxMs;
+
+  uint8_t  _activeCh;
+  uint8_t  _activePa;
+  uint8_t  _activeDr;
+  uint8_t  _pendingCh;
+  uint8_t  _pendingPa;
+  uint8_t  _pendingDr;
+  bool     _hasPendingRadio;
 
   // Pending incoming messages (FIFO of size 4)
   static const uint8_t QUEUE_SIZE = 4;

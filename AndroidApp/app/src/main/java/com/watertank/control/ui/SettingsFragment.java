@@ -6,7 +6,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.widget.ArrayAdapter;
 import android.widget.CheckBox;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -38,7 +40,8 @@ public class SettingsFragment extends Fragment {
     private SwitchMaterial cbFlowSensorEnabled;
     private TextInputEditText etTankHeight, etTankDiameter, etSensorOffset, etFullDist;
     private TextInputEditText etOffset, etCalibration, etLowLevel, etHighLevel;
-    private TextInputEditText etFlowCheck, etFlowMinPulses, etMinFlowLpm, etRetryMin, etFlowPulse, etNrfTimeout, etNrfChannel;
+    private TextInputEditText etFlowCheck, etMinFlowLpm, etRetryMin, etFlowPulse, etNrfTimeout, etNrfChannel;
+    private Spinner spNrfPaLevel, spNrfDataRate;
     private TextInputEditText etUsMinDist, etUsMaxDist, etUsAlarmLowPct, etUsAlarmHighPct, etHallHighDist, etNewAdminPin;
     private TextView tvHallLowDistInfo;
     private MaterialButton btnApply, btnChangeAdminPin;
@@ -75,13 +78,22 @@ public class SettingsFragment extends Fragment {
         etLowLevel = v.findViewById(R.id.etLowLevel);
         etHighLevel = v.findViewById(R.id.etHighLevel);
         etFlowCheck = v.findViewById(R.id.etFlowCheck);
-        etFlowMinPulses = v.findViewById(R.id.etFlowMinPulses);
         etMinFlowLpm = v.findViewById(R.id.etMinFlowLpm);
         etNewAdminPin = v.findViewById(R.id.etNewAdminPin);
         etRetryMin = v.findViewById(R.id.etRetryMin);
         etFlowPulse = v.findViewById(R.id.etFlowPulse);
         etNrfTimeout = v.findViewById(R.id.etNrfTimeout);
         etNrfChannel = v.findViewById(R.id.etNrfChannel);
+        spNrfPaLevel = v.findViewById(R.id.spNrfPaLevel);
+        spNrfDataRate = v.findViewById(R.id.spNrfDataRate);
+        ArrayAdapter<String> paAdapter = new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_item,
+                new String[]{"MIN (حداقل)", "LOW (کم)", "HIGH (زیاد)", "MAX (حداکثر)"});
+        paAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spNrfPaLevel.setAdapter(paAdapter);
+        ArrayAdapter<String> drAdapter = new ArrayAdapter<>(requireContext(), android.R.layout.simple_spinner_item,
+                new String[]{"250 kbps (برد بلند)", "1 Mbps", "2 Mbps"});
+        drAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spNrfDataRate.setAdapter(drAdapter);
         etUsMinDist = v.findViewById(R.id.etUsMinDist);
         etUsMaxDist = v.findViewById(R.id.etUsMaxDist);
         etUsAlarmLowPct = v.findViewById(R.id.etUsAlarmLowPct);
@@ -153,12 +165,13 @@ public class SettingsFragment extends Fragment {
         cbFlowSensorEnabled.setChecked(settings.flowSensorEnabled);
         etFlowCheck.setEnabled(settings.flowSensorEnabled);
         etFlowCheck.setText(String.valueOf(settings.flowCheckSec));
-        etFlowMinPulses.setText(String.valueOf(settings.flowMinPulses));
         etMinFlowLpm.setText(String.format(java.util.Locale.US, "%.2f", settings.minFlowMlMin / 1000.0));
         etRetryMin.setText(String.valueOf(settings.pumpRetryMin));
         etFlowPulse.setText(String.valueOf(settings.flowPulsePerLiter));
         etNrfTimeout.setText(String.valueOf(settings.nrfTimeoutMs));
         etNrfChannel.setText(String.valueOf(settings.nrfChannel));
+        spNrfPaLevel.setSelection(Math.max(0, Math.min(3, settings.nrfPaLevel)));
+        spNrfDataRate.setSelection(Math.max(0, Math.min(2, settings.nrfDataRate)));
         etUsMinDist.setText(String.valueOf(settings.usMinDistMm / 10));
         etUsMaxDist.setText(String.valueOf(settings.usMaxDistMm / 10));
         etUsAlarmLowPct.setText(String.valueOf(settings.usAlarmLowPct));
@@ -196,7 +209,6 @@ public class SettingsFragment extends Fragment {
         settings.flowSensorEnabled = cbFlowSensorEnabled.isChecked();
         settings.setControlEnabled = cbSetControlEnabled.isChecked();
         try { settings.flowCheckSec = parseInt(etFlowCheck); } catch (Exception ignored) {}
-        try { settings.flowMinPulses = Math.max(0, Math.min(65535, parseInt(etFlowMinPulses))); } catch (Exception ignored) {}
         try {
             double lpm = Double.parseDouble(etMinFlowLpm.getText().toString().trim().replace(',', '.'));
             settings.minFlowMlMin = (int) Math.max(0, Math.min(65535, Math.round(lpm * 1000.0)));
@@ -204,7 +216,9 @@ public class SettingsFragment extends Fragment {
         try { settings.pumpRetryMin = parseInt(etRetryMin); } catch (Exception ignored) {}
         try { settings.flowPulsePerLiter = parseInt(etFlowPulse); } catch (Exception ignored) {}
         try { settings.nrfTimeoutMs = parseInt(etNrfTimeout); } catch (Exception ignored) {}
-        try { settings.nrfChannel = parseInt(etNrfChannel); } catch (Exception ignored) {}
+        try { settings.nrfChannel = Math.max(0, Math.min(125, parseInt(etNrfChannel))); } catch (Exception ignored) {}
+        settings.nrfPaLevel = spNrfPaLevel.getSelectedItemPosition();
+        settings.nrfDataRate = spNrfDataRate.getSelectedItemPosition();
         try { settings.usMinDistMm = parseInt(etUsMinDist) * 10; } catch (Exception ignored) {}
         try { settings.usMaxDistMm = parseInt(etUsMaxDist) * 10; } catch (Exception ignored) {}
         try { settings.usAlarmLowPct = parseInt(etUsAlarmLowPct); } catch (Exception ignored) {}

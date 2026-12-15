@@ -14,7 +14,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode buildNumber
-        versionName "3.6.7"
+        versionName "3.7.8"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }

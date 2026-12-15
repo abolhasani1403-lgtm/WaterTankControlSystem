@@ -41,6 +41,8 @@ struct AppSettings {
   bool     setControlEnabled;
   uint8_t  enableWatchdog;
   uint8_t  nrfChannel;
+  uint8_t  nrfPaLevel;
+  uint8_t  nrfDataRate;
   bool     requireBothAgree;
   bool     autoControlEnabled;
   bool     manualPumpOverride;
@@ -66,6 +68,8 @@ struct AppSettings {
     setControlEnabled  = false;
     enableWatchdog     = 1;
     nrfChannel         = NRF_CHANNEL;
+    nrfPaLevel         = 3;
+    nrfDataRate        = 0;
     requireBothAgree   = DEFAULT_REQUIRE_BOTH_AGREE;
     autoControlEnabled = true;
     manualPumpOverride = false;

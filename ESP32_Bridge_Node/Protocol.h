@@ -183,7 +183,11 @@ struct ConfigUpdatePayload {
   uint16_t flowMinPulses;      // min pulses/sec for flow (0 = ignore pulse check)
   uint8_t  setControlEnabled;  // 1/0 dual reed switches from pump set-control
   uint16_t minFlowMlMin;       // min flow rate mL/min (e.g. 200 = 0.2 L/min; 0 = ignore)
-  uint8_t  reserved[11];
+  uint8_t  nrfChannel;         // 0..125 (255 = unchanged)
+  uint8_t  nrfPaLevel;         // 0=MIN, 1=LOW, 2=HIGH, 3=MAX (255 = unchanged)
+  uint8_t  nrfDataRate;        // 0=250KBPS, 1=1MBPS, 2=2MBPS (255 = unchanged)
+  uint8_t  radioPendingFlag;   // 1 = stage new radio params & apply on disconnect
+  uint8_t  reserved[7];
 };
 #pragma pack(pop)
 static_assert(sizeof(ConfigUpdatePayload) <= NRF_PAYLOAD_SIZE, "ConfigUpdatePayload too big");

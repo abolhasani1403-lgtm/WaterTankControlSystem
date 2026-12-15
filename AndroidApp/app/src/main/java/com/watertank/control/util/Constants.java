@@ -84,6 +84,8 @@ public final class Constants {
     public static final String PREF_SET_CONTROL_EN = "set_control_enabled";
     public static final String PREF_ENABLE_WATCHDOG = "enable_watchdog";
     public static final String PREF_NRF_CHANNEL = "nrf_channel";
+    public static final String PREF_NRF_PA_LEVEL = "nrf_pa_level";
+    public static final String PREF_NRF_DATA_RATE = "nrf_data_rate";
     public static final String PREF_REQUIRE_BOTH = "require_both_agree";
     public static final String PREF_AUTO_CONTROL = "auto_control";
     public static final String PREF_FLOW_SENSOR_ENABLED = "flow_sensor_enabled";
@@ -113,7 +115,9 @@ public final class Constants {
     public static final int DEFAULT_MIN_FLOW_ML_MIN = 200;
     public static final boolean DEFAULT_SET_CONTROL_EN = false;
     public static final boolean DEFAULT_ENABLE_WATCHDOG = true;
-    public static final int DEFAULT_NRF_CHANNEL = 76;
+    public static final int DEFAULT_NRF_CHANNEL = 108;
+    public static final int DEFAULT_NRF_PA_LEVEL = 3;
+    public static final int DEFAULT_NRF_DATA_RATE = 0;
     public static final boolean DEFAULT_REQUIRE_BOTH = false;
     public static final boolean DEFAULT_AUTO_CONTROL = true;
     public static final boolean DEFAULT_US_ENABLED = true;
@@ -133,5 +137,5 @@ public final class Constants {
     // Developer info
     public static final String DEVELOPER_NAME = "احسان ابوالحسنی";
     public static final String DEVELOPER_NAME_EN = "Ehsan Abolhasani";
-    public static final String APP_VERSION = "3.6.7";
+    public static final String APP_VERSION = "3.7.8";
 }

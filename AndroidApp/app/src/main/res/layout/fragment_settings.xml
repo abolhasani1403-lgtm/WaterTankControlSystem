@@ -301,21 +301,6 @@
                     style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:hint="حداقل پالس خشکی پمپ در ثانیه (۰ = قطع نشود، حداکثر ۶۵۵۳۵)"
-                    android:layout_marginBottom="@dimen/spacing_s">
-
-                    <com.google.android.material.textfield.TextInputEditText
-                        android:id="@+id/etFlowMinPulses"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:inputType="number"
-                        android:text="1" />
-                </com.google.android.material.textfield.TextInputLayout>
-
-                <com.google.android.material.textfield.TextInputLayout
-                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
                     android:hint="حداقل دبی خشکی پمپ (لیتر بر دقیقه، مثلاً 0.2 — ۰ = غیرفعال)"
                     android:layout_marginBottom="@dimen/spacing_s">
 
@@ -411,8 +396,45 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:inputType="number"
-                        android:text="76" />
+                        android:text="108" />
                 </com.google.android.material.textfield.TextInputLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="توان خروجی رادیو NRF (PA Level)"
+                    android:textSize="12sp"
+                    android:textColor="@color/text_secondary"
+                    android:layout_marginTop="@dimen/spacing_s" />
+
+                <Spinner
+                    android:id="@+id/spNrfPaLevel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="سرعت انتقال داده NRF (Data Rate)"
+                    android:textSize="12sp"
+                    android:textColor="@color/text_secondary" />
+
+                <Spinner
+                    android:id="@+id/spNrfDataRate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="44dp"
+                    android:layout_marginBottom="@dimen/spacing_xs" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="تغییر تنظیمات رادیو ابتدا در هر دو میکرو ذخیره شده و با قطع ارتباط به طور خودکار اعمال می‌شود."
+                    android:textSize="11sp"
+                    android:textColor="@color/text_secondary"
+                    android:layout_marginBottom="@dimen/spacing_s" />
 
                 <CheckBox
                     android:id="@+id/cbEnableWatchdog"
@@ -523,7 +545,7 @@
             style="@style/TextAppearance.WaterTank.SectionHeader"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="رید سوئیچ‌ها (جایگزین فلوتر)"
+            android:text="رید سوئیچ‌ها"
             android:layout_marginBottom="@dimen/spacing_s" />
 
         <com.google.android.material.card.MaterialCardView

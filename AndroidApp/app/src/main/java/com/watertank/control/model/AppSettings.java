@@ -22,11 +22,12 @@ public class AppSettings {
     public int    nrfTimeoutMs     = Constants.DEFAULT_NRF_TIMEOUT;
     public boolean pumpActiveHigh  = Constants.DEFAULT_PUMP_ACTIVE_HIGH;
     public int    flowPulsePerLiter= Constants.DEFAULT_FLOW_PULSE;
-    public int    flowMinPulses    = Constants.DEFAULT_FLOW_MIN_PULSES;
     public int    minFlowMlMin     = Constants.DEFAULT_MIN_FLOW_ML_MIN;
     public boolean setControlEnabled = Constants.DEFAULT_SET_CONTROL_EN;
     public boolean enableWatchdog  = Constants.DEFAULT_ENABLE_WATCHDOG;
     public int    nrfChannel       = Constants.DEFAULT_NRF_CHANNEL;
+    public int    nrfPaLevel       = Constants.DEFAULT_NRF_PA_LEVEL;
+    public int    nrfDataRate      = Constants.DEFAULT_NRF_DATA_RATE;
     public boolean requireBothAgree= Constants.DEFAULT_REQUIRE_BOTH;
     public boolean autoControlEnabled = Constants.DEFAULT_AUTO_CONTROL;
 

@@ -1,5 +1,6 @@
 #include <SPI.h>
 #include <RF24.h>
+#include <EEPROM.h>
 #include <SoftwareSerial.h>
 #include "Config.h"
 #include "Protocol.h"
@@ -34,6 +35,32 @@ static uint8_t  g_sensorFail = 0;
 
 static StatusRspPayload g_remoteStatus;
 static String g_espBuf;
+uint8_t g_activeCh = NRF_CHANNEL;
+uint8_t g_activePa = 3;
+uint8_t g_activeDr = 0;
+uint8_t g_pendingCh = NRF_CHANNEL;
+uint8_t g_pendingPa = 3;
+uint8_t g_pendingDr = 0;
+bool g_hasPendingRadio = false;
+uint32_t g_radioSwitchAtMs = 0;
+
+void applyRadioConfig(uint8_t ch, uint8_t pa, uint8_t dr) {
+  if (ch > 125) ch = NRF_CHANNEL;
+  if (pa > 3) pa = 3;
+  if (dr > 2) dr = 0;
+  g_activeCh = ch;
+  g_activePa = pa;
+  g_activeDr = dr;
+  radio.stopListening();
+  radio.setChannel(ch);
+  const rf24_pa_dbm_e paMap[4] = { RF24_PA_MIN, RF24_PA_LOW, RF24_PA_HIGH, RF24_PA_MAX };
+  radio.setPALevel(paMap[pa]);
+  const rf24_datarate_e drMap[3] = { RF24_250KBPS, RF24_1MBPS, RF24_2MBPS };
+  radio.setDataRate(drMap[dr]);
+  radio.flush_rx();
+  radio.flush_tx();
+  radio.startListening();
+}
 
 static uint8_t calcXorStr(const char* s, int len) {
   uint8_t c = 0;
@@ -198,9 +225,9 @@ static void handleEspLine(const String& line) {
       sendNrfPacket(MSG_PUMP_CMD, &p, sizeof(p));
     }
   } else if (line.startsWith("$C,")) {
-    long v[10] = {0};
+    long v[14] = {0};
     int idx = 0, s = 3;
-    while (idx < 10) {
+    while (idx < 14) {
       int cm = line.indexOf(',', s);
       v[idx++] = (cm >= 0 ? line.substring(s, cm) : line.substring(s)).toInt();
       if (cm < 0) break;
@@ -219,7 +246,24 @@ static void handleEspLine(const String& line) {
       cfg.flowMinPulses       = (idx >= 8) ? (uint16_t)v[7] : 1u;
       cfg.setControlEnabled   = (idx >= 9) ? (uint8_t)v[8] : 0u;
       cfg.minFlowMlMin        = (idx >= 10) ? (uint16_t)v[9] : 200u;
+      cfg.nrfChannel          = (idx >= 11) ? (uint8_t)v[10] : g_activeCh;
+      cfg.nrfPaLevel          = (idx >= 12) ? (uint8_t)v[11] : g_activePa;
+      cfg.nrfDataRate         = (idx >= 13) ? (uint8_t)v[12] : g_activeDr;
+      cfg.radioPendingFlag    = (idx >= 14) ? (uint8_t)v[13] : 0u;
       sendNrfPacket(MSG_CONFIG_UPDATE, &cfg, sizeof(cfg));
+      if (cfg.radioPendingFlag == 1 && cfg.nrfChannel <= 125 && cfg.nrfPaLevel <= 3 && cfg.nrfDataRate <= 2) {
+        EEPROM.update(0, 0xA7);
+        EEPROM.update(1, cfg.nrfChannel);
+        EEPROM.update(2, cfg.nrfPaLevel);
+        EEPROM.update(3, cfg.nrfDataRate);
+        if (cfg.nrfChannel != g_activeCh || cfg.nrfPaLevel != g_activePa || cfg.nrfDataRate != g_activeDr) {
+          g_pendingCh = cfg.nrfChannel;
+          g_pendingPa = cfg.nrfPaLevel;
+          g_pendingDr = cfg.nrfDataRate;
+          g_hasPendingRadio = true;
+          g_radioSwitchAtMs = millis() + 1200u;
+        }
+      }
     }
   } else if (line.startsWith("$D,")) {
     long v[5] = {0};
@@ -255,12 +299,20 @@ void setup() {
 
   Serial.begin(115200);
   espSerial.begin(ESP_UART_BAUD);
-  g_espBuf.reserve(80);
+  g_espBuf.reserve(128);
+  if (EEPROM.read(0) == 0xA7) {
+    uint8_t ch = EEPROM.read(1);
+    uint8_t pa = EEPROM.read(2);
+    uint8_t dr = EEPROM.read(3);
+    if (ch <= 125 && pa <= 3 && dr <= 2) {
+      g_activeCh = ch;
+      g_activePa = pa;
+      g_activeDr = dr;
+    }
+  }
 
   if (radio.begin()) {
-    radio.setChannel(NRF_CHANNEL);
-    radio.setPALevel(NRF_PA_LEVEL);
-    radio.setDataRate(NRF_DATA_RATE);
+    applyRadioConfig(g_activeCh, g_activePa, g_activeDr);
     radio.setCRCLength(NRF_CRC_LENGTH);
     radio.setRetries(15, 15);
     radio.setAutoAck(true);
@@ -288,12 +340,18 @@ void loop() {
       g_espBuf.trim();
       if (g_espBuf.length() > 0 && verifyAndStripXor(g_espBuf)) handleEspLine(g_espBuf);
       g_espBuf = "";
-    } else if (c != '\r' && g_espBuf.length() < 75) {
+    } else if (c != '\r' && g_espBuf.length() < 120) {
       g_espBuf += c;
     }
   }
 
   pollNrf();
+
+  if (g_hasPendingRadio && (!g_nrfOk || (g_radioSwitchAtMs != 0 && (int32_t)(now - g_radioSwitchAtMs) >= 0))) {
+    g_hasPendingRadio = false;
+    g_radioSwitchAtMs = 0;
+    applyRadioConfig(g_pendingCh, g_pendingPa, g_pendingDr);
+  }
 
   // Read reed switches fast, and ultrasonic every US_READ_INTERVAL_MS (2.5s)
   g_fLow  = (digitalRead(PIN_FLOAT_LOW)  == (FLOAT_ACTIVE_LOW ? LOW : HIGH));
@@ -335,7 +393,9 @@ void loop() {
                String(g_remoteStatus.flowRateMlMin) + "," + String(g_remoteStatus.pumpOnMinutes) + "," +
                String(g_remoteStatus.alarmFlags) + "," + String(g_remoteStatus.watchdogResets) + "," +
                String(g_remoteStatus.nrfQuality) + "," + String(g_remoteStatus.supplyMv) + "," +
-               String(g_remoteStatus.intakeWaterPresent);
+               String(g_remoteStatus.intakeWaterPresent) + "," +
+               String(g_activeCh) + "," + String(g_activePa) + "," +
+               String(g_activeDr) + "," + String(g_hasPendingRadio ? 1 : 0);
     sendEspLine(s);
   }
 }

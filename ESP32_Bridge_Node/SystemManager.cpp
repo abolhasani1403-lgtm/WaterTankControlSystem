@@ -692,8 +692,16 @@ void SystemManager::handleAppJson(const String& json) {
       else if (v == "false") _settings.enableWatchdog = 0;
       else _settings.enableWatchdog = (uint8_t)v.toInt();
     }
+    uint8_t prevCh = _settings.nrfChannel;
+    uint8_t prevPa = _settings.nrfPaLevel;
+    uint8_t prevDr = _settings.nrfDataRate;
     v = SimpleJsonParser::getString(data, "nrfChannel");
-    if (v.length() > 0) _settings.nrfChannel = (uint8_t)v.toInt();
+    if (v.length() > 0) _settings.nrfChannel = (uint8_t)constrain(v.toInt(), 0, 125);
+    v = SimpleJsonParser::getString(data, "nrfPaLevel");
+    if (v.length() > 0) _settings.nrfPaLevel = (uint8_t)constrain(v.toInt(), 0, 3);
+    v = SimpleJsonParser::getString(data, "nrfDataRate");
+    if (v.length() > 0) _settings.nrfDataRate = (uint8_t)constrain(v.toInt(), 0, 2);
+    bool radioChanged = (prevCh != _settings.nrfChannel || prevPa != _settings.nrfPaLevel || prevDr != _settings.nrfDataRate);
     v = SimpleJsonParser::getString(data, "requireBothAgree");
     if (v.length() > 0) _settings.requireBothAgree = (v == "true" || v == "1");
     v = SimpleJsonParser::getString(data, "autoControlEnabled");
@@ -715,6 +723,10 @@ void SystemManager::handleAppJson(const String& json) {
     cfg.flowMinPulses       = _settings.flowMinPulses;
     cfg.setControlEnabled   = _settings.setControlEnabled ? 1 : 0;
     cfg.minFlowMlMin        = _settings.minFlowMlMin;
+    cfg.nrfChannel          = _settings.nrfChannel;
+    cfg.nrfPaLevel          = _settings.nrfPaLevel;
+    cfg.nrfDataRate         = _settings.nrfDataRate;
+    cfg.radioPendingFlag    = radioChanged ? 1 : 0;
     _nrf.sendConfigUpdate(cfg);
 
     _ble.sendJson("{\"type\":\"ack\",\"msg\":\"settings_applied\"}");
@@ -782,6 +794,10 @@ void SystemManager::handleAppJson(const String& json) {
     cfg.flowMinPulses       = _settings.flowMinPulses;
     cfg.setControlEnabled   = _settings.setControlEnabled ? 1 : 0;
     cfg.minFlowMlMin        = _settings.minFlowMlMin;
+    cfg.nrfChannel          = _settings.nrfChannel;
+    cfg.nrfPaLevel          = _settings.nrfPaLevel;
+    cfg.nrfDataRate         = _settings.nrfDataRate;
+    cfg.radioPendingFlag    = 0;
     _nrf.sendConfigUpdate(cfg);
 
     _ble.sendJson("{\"type\":\"ack\",\"msg\":\"schedule_saved\"}");
@@ -922,6 +938,12 @@ void SystemManager::sendStatus() {
   b.add("setControlEnabled", _settings.setControlEnabled);
   b.add("enableWatchdog",    _settings.enableWatchdog != 0);
   b.add("nrfChannel",        (uint32_t)_settings.nrfChannel);
+  b.add("nrfPaLevel",        (uint32_t)_settings.nrfPaLevel);
+  b.add("nrfDataRate",       (uint32_t)_settings.nrfDataRate);
+  b.add("activeChannel",     (uint32_t)_nrf.getActiveChannel());
+  b.add("activePaLevel",     (uint32_t)_nrf.getActivePaLevel());
+  b.add("activeDataRate",    (uint32_t)_nrf.getActiveDataRate());
+  b.add("nrfPending",        _nrf.isRadioPending());
   b.add("requireBothAgree",  _settings.requireBothAgree);
   b.add("autoControl",       _settings.autoControlEnabled);
   b.endObject();
@@ -952,8 +974,12 @@ void SystemManager::sendDiagnostics() {
   b.add("nrfRxCount",  (uint32_t)_nrf.getRxCount());
   b.add("nrfQuality",  (uint32_t)_nrf.getQuality());
   b.add("nrfRssi",     (uint32_t)_nrf.getRssi());
-  b.add("nrfLastRxMs", (uint32_t)_nrf.getLastRxMs());
-  b.add("alarms",      (uint32_t)getAlarmFlags());
+  b.add("nrfLastRxMs",   (uint32_t)_nrf.getLastRxMs());
+  b.add("nrfChannel",    (uint32_t)_nrf.getActiveChannel());
+  b.add("nrfPaLevel",    (uint32_t)_nrf.getActivePaLevel());
+  b.add("nrfDataRate",   (uint32_t)_nrf.getActiveDataRate());
+  b.add("nrfPending",    _nrf.isRadioPending());
+  b.add("alarms",        (uint32_t)getAlarmFlags());
   b.endObject();
   _ble.sendJson(b.toString());
 }
@@ -1033,6 +1059,9 @@ void SystemManager::saveSettingsNvs() {
     _prefs.putUShort("nt", _settings.nrfTimeoutMs);
     _prefs.putUChar("pa", _settings.pumpActiveHigh);
     _prefs.putUChar("wd", _settings.enableWatchdog);
+    _prefs.putUChar("ch", _settings.nrfChannel);
+    _prefs.putUChar("paL", _settings.nrfPaLevel);
+    _prefs.putUChar("dr", _settings.nrfDataRate);
     _prefs.end();
   }
 }
@@ -1061,6 +1090,9 @@ void SystemManager::loadSettingsNvs() {
     _settings.nrfTimeoutMs      = _prefs.getUShort("nt", _settings.nrfTimeoutMs);
     _settings.pumpActiveHigh    = _prefs.getUChar("pa", _settings.pumpActiveHigh);
     _settings.enableWatchdog    = _prefs.getUChar("wd", _settings.enableWatchdog);
+    _settings.nrfChannel        = _prefs.getUChar("ch", _settings.nrfChannel);
+    _settings.nrfPaLevel        = _prefs.getUChar("paL", _settings.nrfPaLevel);
+    _settings.nrfDataRate       = _prefs.getUChar("dr", _settings.nrfDataRate);
     _prefs.end();
   }
 }

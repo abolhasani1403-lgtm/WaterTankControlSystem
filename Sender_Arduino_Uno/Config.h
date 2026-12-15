@@ -4,7 +4,7 @@
 #include <Arduino.h>
 #include <RF24.h>
 
-#define FW_VERSION_STRING "3.6.7"
+#define FW_VERSION_STRING "3.7.8"
 
 // Tank sensors on Arduino Uno
 #define PIN_US_TRIG       A0

@@ -25,7 +25,7 @@ public class AlarmMapper {
         if ((flag & Constants.ALARM_MISMATCH) != 0)
             return "عدم تطابق سنسورها";
         if ((flag & Constants.ALARM_FLOAT_FAULT) != 0)
-            return "خرابی فلوتر";
+            return "خرابی رید سوئیچ";
         if ((flag & Constants.ALARM_OVERCURRENT) != 0)
             return "جریان بیش از حد";
         if ((flag & Constants.ALARM_SYSTEM) != 0)
@@ -55,7 +55,7 @@ public class AlarmMapper {
         if ((flags & Constants.ALARM_FLOW_TIMEOUT) != 0)   sb.append("قطع فلومتر، ");
         if ((flags & Constants.ALARM_SENSOR_FAIL) != 0)    sb.append("خرابی سنسور، ");
         if ((flags & Constants.ALARM_MISMATCH) != 0)       sb.append("تطابق نکرده، ");
-        if ((flags & Constants.ALARM_FLOAT_FAULT) != 0)    sb.append("خرابی فلوتر، ");
+        if ((flags & Constants.ALARM_FLOAT_FAULT) != 0)    sb.append("خرابی رید سوئیچ، ");
         if ((flags & Constants.ALARM_OVERCURRENT) != 0)    sb.append("جریان بیش‌ازحد، ");
         if ((flags & Constants.ALARM_SYSTEM) != 0)         sb.append("خطای سیستم، ");
         if ((flags & Constants.ALARM_ULTRASONIC_BAD) != 0) sb.append("اولتراسونیک بد، ");

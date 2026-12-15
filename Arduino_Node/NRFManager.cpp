@@ -12,6 +12,13 @@ NRFManager::NRFManager()
   , _linkUp(false)
   , _quality(0)
   , _lastRxMs(0)
+  , _activeCh(NRF_CHANNEL)
+  , _activePa(3)
+  , _activeDr(0)
+  , _pendingCh(NRF_CHANNEL)
+  , _pendingPa(3)
+  , _pendingDr(0)
+  , _hasPendingRadio(false)
   , _pumpCmdHead(0), _pumpCmdTail(0)
   , _sensorHead(0), _sensorTail(0)
   , _cfgHead(0), _cfgTail(0)
@@ -22,11 +29,51 @@ NRFManager::NRFManager()
   memset(_successWindow, 0, sizeof(_successWindow));
 }
 
+void NRFManager::applyRadioConfig(uint8_t ch, uint8_t pa, uint8_t dr) {
+  if (ch > 125) ch = NRF_CHANNEL;
+  if (pa > 3) pa = 3;
+  if (dr > 2) dr = 0;
+  _activeCh = ch;
+  _activePa = pa;
+  _activeDr = dr;
+  _radio.stopListening();
+  _radio.setChannel(ch);
+  const rf24_pa_dbm_e paMap[4] = { RF24_PA_MIN, RF24_PA_LOW, RF24_PA_HIGH, RF24_PA_MAX };
+  _radio.setPALevel(paMap[pa]);
+  const rf24_datarate_e drMap[3] = { RF24_250KBPS, RF24_1MBPS, RF24_2MBPS };
+  _radio.setDataRate(drMap[dr]);
+  _radio.flush_rx();
+  _radio.flush_tx();
+  _radio.startListening();
+}
+
+void NRFManager::stageRadioConfig(uint8_t ch, uint8_t pa, uint8_t dr) {
+  if (ch > 125 || pa > 3 || dr > 2) return;
+  EEPROM.update(0, 0xA7);
+  EEPROM.update(1, ch);
+  EEPROM.update(2, pa);
+  EEPROM.update(3, dr);
+  if (ch != _activeCh || pa != _activePa || dr != _activeDr) {
+    _pendingCh = ch;
+    _pendingPa = pa;
+    _pendingDr = dr;
+    _hasPendingRadio = true;
+  }
+}
+
 bool NRFManager::begin() {
+  if (EEPROM.read(0) == 0xA7) {
+    uint8_t ch = EEPROM.read(1);
+    uint8_t pa = EEPROM.read(2);
+    uint8_t dr = EEPROM.read(3);
+    if (ch <= 125 && pa <= 3 && dr <= 2) {
+      _activeCh = ch;
+      _activePa = pa;
+      _activeDr = dr;
+    }
+  }
   _radio.begin();
-  _radio.setChannel(NRF_CHANNEL);
-  _radio.setPALevel(NRF_PA_LEVEL);
-  _radio.setDataRate(NRF_DATA_RATE);
+  applyRadioConfig(_activeCh, _activePa, _activeDr);
   _radio.setCRCLength(NRF_CRC_LENGTH);
   _radio.setRetries(NRF_RETRY_DELAY, NRF_RETRY_COUNT);
   _radio.setAutoAck(true);
@@ -49,6 +96,10 @@ void NRFManager::update() {
   // Link timeout check
   if (_linkUp && (millis() - _lastRxMs > NRF_TIMEOUT_MS)) {
     _linkUp = false;
+  }
+  if (!_linkUp && _hasPendingRadio) {
+    _hasPendingRadio = false;
+    applyRadioConfig(_pendingCh, _pendingPa, _pendingDr);
   }
 
   while (_radio.available()) {

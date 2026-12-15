@@ -23,7 +23,11 @@ public:
   bool isLinkUp() const { return _linkUp; }
   uint8_t getQuality() const { return _quality; }
   int8_t getRssi() const { return _rssi; }
-  uint32_t getLastRxMs() const { return _lastRxMs; }
+  uint32_t getLastRxMs() const { return (_lastRxMs == 0) ? 0 : (millis() - _lastRxMs); }
+  uint8_t  getActiveChannel() const { return _activeChannel; }
+  uint8_t  getActivePaLevel() const { return _activePaLevel; }
+  uint8_t  getActiveDataRate() const { return _activeDataRate; }
+  bool     isRadioPending() const { return _radioPending; }
   uint32_t getTxAttempts() const { return _txAttempts; }
   uint32_t getTxFailures() const { return _txFailures; }
   uint32_t getRxCount() const { return _rxCount; }
@@ -50,6 +54,10 @@ private:
   uint32_t _txAttempts;
   uint32_t _txFailures;
   uint32_t _rxCount;
+  uint8_t  _activeChannel;
+  uint8_t  _activePaLevel;
+  uint8_t  _activeDataRate;
+  bool     _radioPending;
 
   bool             _hasNewStatus;
   StatusRspPayload _lastStatus;

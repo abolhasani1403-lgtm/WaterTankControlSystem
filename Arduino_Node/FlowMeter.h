@@ -31,10 +31,8 @@ public:
 
   /// True if flow meets both pulse and mL/min thresholds (0 on both = disabled)
   bool isFlowing() const {
-    if (_minPulses == 0 && _minFlowMlMin == 0) return true;
-    if (_minPulses > 0 && _lastIntervalPulses < _minPulses) return false;
-    if (_minFlowMlMin > 0 && _flowRateMlMin < _minFlowMlMin) return false;
-    return true;
+    if (_minFlowMlMin == 0) return true;
+    return _flowRateMlMin >= _minFlowMlMin;
   }
 
   /// Set minimum pulses/sec to consider flowing (0 = ignore)
