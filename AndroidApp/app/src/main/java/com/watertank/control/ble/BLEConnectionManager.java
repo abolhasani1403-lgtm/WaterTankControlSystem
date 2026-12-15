@@ -49,6 +49,35 @@ public class BLEConnectionManager implements BLEManager.Listener {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
+    private BLEConnectionManager(Context ctx) {
+        this.appContext = ctx.getApplicationContext();
+        ble = new BLEManager(appContext);
+        ble.setListener(this);
+    }
+
+    public static BLEConnectionManager getInstance(Context ctx) {
+        if (INSTANCE == null) {
+            synchronized (BLEConnectionManager.class) {
+                if (INSTANCE == null) INSTANCE = new BLEConnectionManager(ctx);
+            }
+        }
+        return INSTANCE;
+    }
+
+    public BLEManager getBle() { return ble; }
+
+    public void addListener(DataListener l) {
+        if (!listeners.contains(l)) listeners.add(l);
+    }
+
+    public void removeListener(DataListener l) {
+        listeners.remove(l);
+    }
+
+    public Telemetry getLastTelemetry() { return lastTelemetry; }
+    public SystemStatus getLastStatus() { return lastStatus; }
+    public Diagnostics getLastDiagnostics() { return lastDiagnostics; }
+
     // ---- BLEManager.Listener ----
 
     public void syncScheduleToEsp32Async(final java.util.function.Consumer<Boolean> cb) {
