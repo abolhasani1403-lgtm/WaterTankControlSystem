@@ -23,11 +23,11 @@
 /* ========================================================================
  *  FIRMWARE VERSION
  * ===================================================================== */
-#define FW_VERSION_MAJOR   2
-#define FW_VERSION_MINOR   4
-#define FW_VERSION_PATCH   0
-#define FW_VERSION_STRING  "2.4.0"
-#define FW_BUILD_DATE      "2026-07-07"
+#define FW_VERSION_MAJOR   3
+#define FW_VERSION_MINOR   0
+#define FW_VERSION_PATCH   1
+#define FW_VERSION_STRING  "3.0.1"
+#define FW_BUILD_DATE      "2026-12-15"
 #define FW_AUTHOR          "Ehsan Abolhasani"
 
 /* ========================================================================

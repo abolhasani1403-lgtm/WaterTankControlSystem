@@ -264,6 +264,8 @@ void SensorManager::crossCheck() {
   _mismatch = mismatch;
   if (mismatch) {
     _sensorFailFlags |= ALARM_MISMATCH;
+  } else {
+    _sensorFailFlags &= ~ALARM_MISMATCH;
   }
 }
 

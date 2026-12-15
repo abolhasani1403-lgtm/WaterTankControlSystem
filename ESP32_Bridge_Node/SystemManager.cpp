@@ -83,7 +83,8 @@ void SystemManager::begin() {
   DBG_PRINTLN("[SYS] BLE advertising started");
   yield();
 
-  // Load persisted 24h smart schedule from NVS & apply defaults
+  // Load persisted settings & 24h smart schedule from NVS
+  loadSettingsNvs();
   loadSmartSchedule();
   applySettings();
   yield();
@@ -195,14 +196,11 @@ void SystemManager::update() {
     }
 
     case SystemState::WAITING_FOR_APP: {
-      // ESP32 is running, BLE is advertising, but no app connected yet.
-      // We DON'T touch NRF or pump in this state - safety first!
-      // Only feed watchdog and wait for app connection.
-      if (_ble.isConnected() || _smartEnabled) {
-        _state = SystemState::APP_CONNECTED;
-        DBG_PRINTLN("[SYS] State: APP_CONNECTED - checking NRF...");
-        if (_ble.isConnected()) sendStatus();
-      }
+      // Transition immediately to link-checking so standalone auto-control works
+      // even after a power outage without requiring the phone app to be open.
+      _state = SystemState::APP_CONNECTED;
+      DBG_PRINTLN("[SYS] State: APP_CONNECTED - checking UART/NRF link...");
+      if (_ble.isConnected()) sendStatus();
       break;
     }
 
@@ -278,8 +276,12 @@ void SystemManager::update() {
     case SystemState::SYSTEM_READY:
     case SystemState::PUMP_RUNNING: {
       // Full operation mode - all systems running
-      _sensors.update();
       _nrf.update();
+      if (_nrf.hasRemoteSensors()) {
+        _sensors.setRemoteInputs(_nrf.getRemoteUsMm(), _nrf.getRemoteUsValid(),
+                                 _nrf.getRemoteFloatLow(), _nrf.getRemoteFloatHigh());
+      }
+      _sensors.update();
 
       // Update NRF state
       if (_nrf.isLinkUp()) {
@@ -393,11 +395,22 @@ void SystemManager::update() {
         if (_autoPumpState && wantOff) {
           _nrf.sendPumpCmd(PUMP_CMD_OFF, REASON_LEVEL_HIGH);
           _autoPumpState = false;
+          _lastCmdSentMs = now;
           DBG_PRINTF("[SYS] Auto OFF (pct=%u%%, reedH=%d)\n", pct, reedHighClosed);
         } else if (!_autoPumpState && wantOn && !wantOff) {
           _nrf.sendPumpCmd(PUMP_CMD_ON, REASON_LEVEL_LOW);
           _autoPumpState = true;
+          _lastCmdSentMs = now;
           DBG_PRINTF("[SYS] Auto ON (pct=%u%%, reedL=%d)\n", pct, reedLowClosed);
+        } else if (_hasRemoteStatus && (now - _lastCmdSentMs >= 3000u)) {
+          // Re-sync if a radio packet was dropped (unless Arduino is in dry-run/fault)
+          bool remoteOn = (_remoteStatus.pumpState != 0);
+          bool remoteFault = (_remoteStatus.alarmFlags & (ALARM_DRY_RUN | ALARM_PUMP_FAULT | ALARM_FLOW_TIMEOUT)) != 0;
+          if (!remoteFault && remoteOn != _autoPumpState) {
+            _nrf.sendPumpCmd(_autoPumpState ? PUMP_CMD_ON : PUMP_CMD_OFF,
+                             _autoPumpState ? REASON_LEVEL_LOW : REASON_LEVEL_HIGH);
+            _lastCmdSentMs = now;
+          }
         }
       }
 
@@ -416,7 +429,7 @@ void SystemManager::update() {
     case SystemState::COMM_FAULT:
     case SystemState::SENSOR_FAULT:
     case SystemState::EMERGENCY: {
-      // In alarm state: keep BLE running, keep NRF & live sensors updated
+      // In alarm state: keep BLE running, keep NRF, remote status, & live sensors updated
       _nrf.update();
       if (_nrf.hasRemoteSensors()) {
         _sensors.setRemoteInputs(_nrf.getRemoteUsMm(), _nrf.getRemoteUsValid(),
@@ -424,14 +437,37 @@ void SystemManager::update() {
       }
       _sensors.update();
 
+      StatusRspPayload status;
+      while (_nrf.getStatus(status)) {
+        _remoteStatus = status;
+        _hasRemoteStatus = true;
+      }
+
+      // Forward sensor data to Arduino even in alarm state so it knows current level
+      if (now - _lastSensorForwardMs >= 500u) {
+        _lastSensorForwardMs = now;
+        SensorDataPayload sd;
+        buildSensorData(sd);
+        _nrf.sendSensorData(sd);
+        _lastSensorData = sd;
+      }
+
+      // Update safety inputs so recovery can be detected when alarms clear
+      uint16_t alarmFlags = getAlarmFlags();
+      _safety.setInputs(_nrf.isLinkUp(), _sensors.isUltrasonicValid(),
+                        _sensors.getFloatLow() || _sensors.getFloatHigh(),
+                        _sensors.hasMismatch(), alarmFlags,
+                        _hasRemoteStatus ? (_remoteStatus.pumpState != 0) : false,
+                        _hasRemoteStatus ? (_remoteStatus.flowPulseDetected != 0) : false);
+
       // Still forward alarms to app
       AlarmPayload alarmPkt;
       while (_nrf.getAlarm(alarmPkt)) {
         sendAlarmJson(alarmPkt.alarmFlags, alarmPkt.alarmCode);
       }
 
-      // Try to recover: if alarms clear and NRF is up, go back to checking
-      if (!_safety.hasCriticalAlarm() && _nrf.isLinkUp()) {
+      // Try to recover: only if not locked in emergency, alarms cleared, and link up
+      if (!_emergencyLock && !_safety.hasCriticalAlarm() && _nrf.isLinkUp()) {
         _state = SystemState::SYSTEM_READY;
         DBG_PRINTLN("[SYS] State: SYSTEM_READY - alarms cleared");
       }
@@ -471,7 +507,7 @@ void SystemManager::buildSensorData(SensorDataPayload& out) {
   out.ultrasonicMm     = _sensors.getUltrasonicMm();
   out.levelMm          = _sensors.getLevelMm();
   out.levelPercent     = _sensors.getLevelPercent();
-  out.mismatch         = _sensors.hasMismatch() ? 1 : 0;
+  out.mismatch         = (_sensors.hasMismatch() && _settings.requireBothAgree) ? 1 : 0;
   out.sensorFailFlag   = _sensors.getSensorFailFlags() & 0xFF;  // lower byte
 }
 
@@ -532,9 +568,12 @@ void SystemManager::handleAppJson(const String& json) {
       _ble.sendJson("{\"type\":\"ack\",\"msg\":\"emergency_off\"}");
     } else if (cmd == "reset_alarms") {
       _emergencyLock = false;
+      _wdtReset = false;
+      _remoteStatus.alarmFlags = 0;
       _sensors.resetAlarms();
       _safety.clearAlarms();
       _nrf.sendPumpCmd(PUMP_CMD_OFF, 0xFEu);
+      _ble.sendJson("{\"type\":\"ack\",\"msg\":\"alarms_reset\"}");
     } else if (cmd == "restart") {
       delay(100);
       ESP.restart();

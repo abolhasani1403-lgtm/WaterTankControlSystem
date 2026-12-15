@@ -60,8 +60,11 @@ private:
 
   bool     _connected;
   String   _rxBuffer;       // accumulates incoming JSON
-  String   _pendingMessage; // last complete message
-  bool     _hasMessage;
+  String   _msgQueue[4];
+  uint8_t  _qHead = 0;
+  uint8_t  _qTail = 0;
+  uint8_t  _qCount = 0;
+  portMUX_TYPE _qMux = portMUX_INITIALIZER_UNLOCKED;
   uint32_t _lastNotifyMs;
 };
 

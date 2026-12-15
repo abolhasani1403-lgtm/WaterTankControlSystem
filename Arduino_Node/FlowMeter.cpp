@@ -60,8 +60,8 @@ void FlowMeter::update() {
   // pulsesPerLiter = _pulsePerLiter (e.g. 450, configurable from app)
   // rate (mL/min)  = pulses * 60000 * 1000 / (elapsed_ms * _pulsePerLiter)
   if (pulses > 0 && elapsed > 0 && _pulsePerLiter > 0) {
-    uint32_t mlPerMin = (pulses * 60000UL * 1000UL) /
-                        (elapsed * (uint32_t)_pulsePerLiter);
+    uint64_t mlPerMin = ((uint64_t)pulses * 60000000ULL) /
+                        ((uint64_t)elapsed * (uint64_t)_pulsePerLiter);
     _flowRateMlMin = (mlPerMin > 65535u) ? 65535u : (uint16_t)mlPerMin;
 
     // Accumulate total mL

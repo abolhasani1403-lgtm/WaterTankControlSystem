@@ -140,11 +140,7 @@ static void pollNrf() {
     } else if (pkt.msgType == MSG_ALARM) {
       AlarmPayload ap;
       memcpy(&ap, pkt.payload, sizeof(AlarmPayload));
-      espSerial.print("$A,");
-      espSerial.print(ap.alarmFlags);
-      espSerial.print(",");
-      espSerial.print(ap.alarmCode);
-      espSerial.print("\n");
+      sendEspLine("$A," + String(ap.alarmFlags) + "," + String(ap.alarmCode));
     }
   }
   if (millis() - g_lastNrfRx > NRF_TIMEOUT_MS) {

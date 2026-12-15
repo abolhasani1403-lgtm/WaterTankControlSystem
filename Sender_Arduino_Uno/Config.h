@@ -4,6 +4,8 @@
 #include <Arduino.h>
 #include <RF24.h>
 
+#define FW_VERSION_STRING "3.0.1"
+
 // Tank sensors on Arduino Uno
 #define PIN_US_TRIG       A0
 #define PIN_US_ECHO       A5

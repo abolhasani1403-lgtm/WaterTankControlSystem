@@ -104,28 +104,36 @@ void BLEManager::onWrite(BLECharacteristic* characteristic) {
   _rxBuffer += String(val.c_str());
 #endif
 
-  // Try to extract a complete JSON message (balanced braces)
-  int braceLevel = 0;
-  int startIdx = -1;
-  for (int i = 0; i < (int)_rxBuffer.length(); i++) {
-    char c = _rxBuffer[i];
-    if (c == '{') {
-      if (braceLevel == 0) startIdx = i;
-      braceLevel++;
-    } else if (c == '}') {
-      braceLevel--;
-      if (braceLevel == 0 && startIdx >= 0) {
-        String msg = _rxBuffer.substring(startIdx, i + 1);
-        if (_qCount < 4) {
-          _msgQueue[_qTail] = msg;
-          _qTail = (_qTail + 1) % 4;
-          _qCount++;
+  // Extract all complete JSON messages (balanced braces) currently in buffer
+  while (true) {
+    int braceLevel = 0;
+    int startIdx = -1;
+    int endIdx = -1;
+    for (int i = 0; i < (int)_rxBuffer.length(); i++) {
+      char c = _rxBuffer[i];
+      if (c == '{') {
+        if (braceLevel == 0) startIdx = i;
+        braceLevel++;
+      } else if (c == '}') {
+        if (braceLevel > 0) braceLevel--;
+        if (braceLevel == 0 && startIdx >= 0) {
+          endIdx = i;
+          break;
         }
-        _rxBuffer = _rxBuffer.substring(i + 1);
-        // Process only one message at a time; rest stays in buffer
-        break;
       }
     }
+    if (endIdx < 0) break;
+
+    String msg = _rxBuffer.substring(startIdx, endIdx + 1);
+    _rxBuffer = _rxBuffer.substring(endIdx + 1);
+
+    portENTER_CRITICAL(&_qMux);
+    if (_qCount < 4) {
+      _msgQueue[_qTail] = msg;
+      _qTail = (_qTail + 1) % 4;
+      _qCount++;
+    }
+    portEXIT_CRITICAL(&_qMux);
   }
 
   // If buffer too large without finding JSON, discard
@@ -135,10 +143,16 @@ void BLEManager::onWrite(BLECharacteristic* characteristic) {
 }
 
 bool BLEManager::getIncomingJson(String& out) {
-  if (!_hasMessage) return false;
-  out = _pendingMessage;
-  _pendingMessage = "";
-  _hasMessage = false;
+  portENTER_CRITICAL(&_qMux);
+  if (_qCount == 0) {
+    portEXIT_CRITICAL(&_qMux);
+    return false;
+  }
+  out = _msgQueue[_qHead];
+  _msgQueue[_qHead] = "";
+  _qHead = (_qHead + 1) % 4;
+  _qCount--;
+  portEXIT_CRITICAL(&_qMux);
   return true;
 }
 

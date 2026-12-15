@@ -19,11 +19,11 @@
 /* ========================================================================
  *  FIRMWARE VERSION
  * ===================================================================== */
-#define FW_VERSION_MAJOR   2
-#define FW_VERSION_MINOR   4
-#define FW_VERSION_PATCH   0
-#define FW_VERSION_STRING  "2.4.0"
-#define FW_BUILD_DATE      "2026-07-07"
+#define FW_VERSION_MAJOR   3
+#define FW_VERSION_MINOR   0
+#define FW_VERSION_PATCH   1
+#define FW_VERSION_STRING  "3.0.1"
+#define FW_BUILD_DATE      "2026-12-15"
 #define FW_AUTHOR          "Ehsan Abolhasani"
 
 /* ========================================================================
@@ -31,7 +31,7 @@
  * ===================================================================== */
 
 /* Pump control relay (Active High by default) */
-#define PIN_PUMP_RELAY     (5)    // Digital pin 4 -> relay IN
+#define PIN_PUMP_RELAY     (5)    // Digital pin 5 -> relay IN
 #define PUMP_ACTIVE_HIGH   true   // true: HIGH=ON, false: LOW=ON
 
 /* YF-S201 Flow meter */
@@ -41,8 +41,8 @@
 #define FLOW_DEBOUNCE_US  2000u  // 2ms debounce between pulses
 
 /* NRF24L01 SPI pins (Arduino Pro Mini default SPI: 11,12,13) */
-#define PIN_NRF_CE         (7)    // Digital pin 9
-#define PIN_NRF_CSN        (6)   // Digital pin 10 (SS)
+#define PIN_NRF_CE         (7)    // Digital pin 7
+#define PIN_NRF_CSN        (6)    // Digital pin 6
 /* SPI hardware pins (do not change):
  *   SCK  = 13
  *   MOSI = 11
@@ -50,7 +50,7 @@
  */
 
 /* Intake water presence sensor (Low-pressure switch or XKC-Y25 before pump) */
-#define PIN_INTAKE_SENSOR  (4)    // Digital pin 5 (INPUT_PULLUP)
+#define PIN_INTAKE_SENSOR  (4)    // Digital pin 4 (INPUT_PULLUP)
 #define INTAKE_SENSOR_ENABLED false // Can also be enabled dynamically from ESP32/App
 #define INTAKE_ACTIVE_LOW  true   // true: LOW=water present (switch closed to GND)
 
