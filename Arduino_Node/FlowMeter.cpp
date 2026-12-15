@@ -15,6 +15,7 @@ FlowMeter::FlowMeter()
   , _flowRateMlMin(0)
   , _totalMl(0)
   , _pulsePerLiter(FLOW_PULSE_PER_LITER)
+  , _minPulses(FLOW_MIN_PULSES_DEFAULT)
   , _lastUpdateMs(0)
 {
 }

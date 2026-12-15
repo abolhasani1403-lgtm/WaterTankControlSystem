@@ -36,6 +36,8 @@ struct AppSettings {
   uint16_t nrfTimeoutMs;
   uint8_t  pumpActiveHigh;
   uint16_t flowPulsePerLiter;
+  uint16_t flowMinPulses;
+  bool     setControlEnabled;
   uint8_t  enableWatchdog;
   uint8_t  nrfChannel;
   bool     requireBothAgree;
@@ -58,6 +60,8 @@ struct AppSettings {
     nrfTimeoutMs       = NRF_TIMEOUT_MS;
     pumpActiveHigh     = 1;
     flowPulsePerLiter  = 450;
+    flowMinPulses      = 1;
+    setControlEnabled  = false;
     enableWatchdog     = 1;
     nrfChannel         = NRF_CHANNEL;
     requireBothAgree   = DEFAULT_REQUIRE_BOTH_AGREE;

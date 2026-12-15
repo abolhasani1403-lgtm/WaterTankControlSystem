@@ -34,11 +34,11 @@ import com.watertank.control.util.SettingsStorage;
 public class SettingsFragment extends Fragment {
 
     private MaterialButtonToggleGroup toggleMode;
-    private CheckBox cbAutoControl, cbPumpActiveHigh, cbEnableWatchdog, cbUsEnabled, cbUsAlarmEnabled, cbIntakeSensorEnabled;
+    private CheckBox cbAutoControl, cbPumpActiveHigh, cbEnableWatchdog, cbUsEnabled, cbUsAlarmEnabled, cbIntakeSensorEnabled, cbSetControlEnabled;
     private SwitchMaterial cbFlowSensorEnabled;
     private TextInputEditText etTankHeight, etTankDiameter, etSensorOffset, etFullDist;
     private TextInputEditText etOffset, etCalibration, etLowLevel, etHighLevel;
-    private TextInputEditText etFlowCheck, etRetryMin, etFlowPulse, etNrfTimeout, etNrfChannel;
+    private TextInputEditText etFlowCheck, etFlowMinPulses, etRetryMin, etFlowPulse, etNrfTimeout, etNrfChannel;
     private TextInputEditText etUsMinDist, etUsMaxDist, etUsAlarmLowPct, etUsAlarmHighPct, etHallHighDist, etNewAdminPin;
     private TextView tvHallLowDistInfo;
     private MaterialButton btnApply, btnChangeAdminPin;
@@ -63,6 +63,7 @@ public class SettingsFragment extends Fragment {
         cbUsEnabled = v.findViewById(R.id.cbUsEnabled);
         cbUsAlarmEnabled = v.findViewById(R.id.cbUsAlarmEnabled);
         cbIntakeSensorEnabled = v.findViewById(R.id.cbIntakeSensorEnabled);
+        cbSetControlEnabled = v.findViewById(R.id.cbSetControlEnabled);
         cbFlowSensorEnabled = v.findViewById(R.id.cbFlowSensorEnabled);
 
         etTankHeight = v.findViewById(R.id.etTankHeight);
@@ -74,6 +75,7 @@ public class SettingsFragment extends Fragment {
         etLowLevel = v.findViewById(R.id.etLowLevel);
         etHighLevel = v.findViewById(R.id.etHighLevel);
         etFlowCheck = v.findViewById(R.id.etFlowCheck);
+        etFlowMinPulses = v.findViewById(R.id.etFlowMinPulses);
         etNewAdminPin = v.findViewById(R.id.etNewAdminPin);
         etRetryMin = v.findViewById(R.id.etRetryMin);
         etFlowPulse = v.findViewById(R.id.etFlowPulse);
@@ -132,6 +134,7 @@ public class SettingsFragment extends Fragment {
         toggleMode.check(id);
 
         cbIntakeSensorEnabled.setChecked(SmartScheduleManager.getInstance(requireContext()).isIntakeSensorEnabled());
+        cbSetControlEnabled.setChecked(settings.setControlEnabled);
         cbAutoControl.setChecked(settings.autoControlEnabled);
         cbPumpActiveHigh.setChecked(settings.pumpActiveHigh);
         cbEnableWatchdog.setChecked(settings.enableWatchdog);
@@ -149,6 +152,7 @@ public class SettingsFragment extends Fragment {
         cbFlowSensorEnabled.setChecked(settings.flowSensorEnabled);
         etFlowCheck.setEnabled(settings.flowSensorEnabled);
         etFlowCheck.setText(String.valueOf(settings.flowCheckSec));
+        etFlowMinPulses.setText(String.valueOf(settings.flowMinPulses));
         etRetryMin.setText(String.valueOf(settings.pumpRetryMin));
         etFlowPulse.setText(String.valueOf(settings.flowPulsePerLiter));
         etNrfTimeout.setText(String.valueOf(settings.nrfTimeoutMs));
@@ -188,7 +192,9 @@ public class SettingsFragment extends Fragment {
         try { settings.lowLevelPct = parseInt(etLowLevel); } catch (Exception ignored) {}
         try { settings.highLevelPct = parseInt(etHighLevel); } catch (Exception ignored) {}
         settings.flowSensorEnabled = cbFlowSensorEnabled.isChecked();
+        settings.setControlEnabled = cbSetControlEnabled.isChecked();
         try { settings.flowCheckSec = parseInt(etFlowCheck); } catch (Exception ignored) {}
+        try { settings.flowMinPulses = Math.max(0, Math.min(65535, parseInt(etFlowMinPulses))); } catch (Exception ignored) {}
         try { settings.pumpRetryMin = parseInt(etRetryMin); } catch (Exception ignored) {}
         try { settings.flowPulsePerLiter = parseInt(etFlowPulse); } catch (Exception ignored) {}
         try { settings.nrfTimeoutMs = parseInt(etNrfTimeout); } catch (Exception ignored) {}

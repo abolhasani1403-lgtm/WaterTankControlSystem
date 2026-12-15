@@ -620,6 +620,10 @@ void SystemManager::handleAppJson(const String& json) {
     }
     v = SimpleJsonParser::getString(data, "flowPulsePerLiter");
     if (v.length() > 0) _settings.flowPulsePerLiter = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "flowMinPulses");
+    if (v.length() > 0) _settings.flowMinPulses = (uint16_t)v.toInt();
+    v = SimpleJsonParser::getString(data, "setControlEnabled");
+    if (v.length() > 0) _settings.setControlEnabled = (v == "true" || v == "1");
     v = SimpleJsonParser::getString(data, "enableWatchdog");
     if (v.length() > 0) {
       if (v == "true") _settings.enableWatchdog = 1;
@@ -646,6 +650,8 @@ void SystemManager::handleAppJson(const String& json) {
     cfg.flowPulsePerLiter = _settings.flowPulsePerLiter;
     cfg.enableWatchdog    = _settings.enableWatchdog;
     cfg.intakeSensorEnabled = _intakeSensorEnabled ? 1 : 0;
+    cfg.flowMinPulses       = _settings.flowMinPulses;
+    cfg.setControlEnabled   = _settings.setControlEnabled ? 1 : 0;
     _nrf.sendConfigUpdate(cfg);
 
     _ble.sendJson("{\"type\":\"ack\",\"msg\":\"settings_applied\"}");
@@ -845,6 +851,8 @@ void SystemManager::sendStatus() {
   b.add("nrfTimeoutMs",      (uint32_t)_settings.nrfTimeoutMs);
   b.add("pumpActiveHigh",    _settings.pumpActiveHigh != 0);
   b.add("flowPulsePerLiter", (uint32_t)_settings.flowPulsePerLiter);
+  b.add("flowMinPulses",     (uint32_t)_settings.flowMinPulses);
+  b.add("setControlEnabled", _settings.setControlEnabled);
   b.add("enableWatchdog",    _settings.enableWatchdog != 0);
   b.add("nrfChannel",        (uint32_t)_settings.nrfChannel);
   b.add("requireBothAgree",  _settings.requireBothAgree);
@@ -952,6 +960,8 @@ void SystemManager::saveSettingsNvs() {
     _prefs.putUShort("fc", _settings.flowCheckSec);
     _prefs.putUShort("pr", _settings.pumpRetryMin);
     _prefs.putUShort("fp", _settings.flowPulsePerLiter);
+    _prefs.putUShort("fmp", _settings.flowMinPulses);
+    _prefs.putBool("setc", _settings.setControlEnabled);
     _prefs.putUShort("nt", _settings.nrfTimeoutMs);
     _prefs.putUChar("pa", _settings.pumpActiveHigh);
     _prefs.putUChar("wd", _settings.enableWatchdog);
@@ -977,6 +987,8 @@ void SystemManager::loadSettingsNvs() {
     _settings.flowCheckSec      = _prefs.getUShort("fc", _settings.flowCheckSec);
     _settings.pumpRetryMin      = _prefs.getUShort("pr", _settings.pumpRetryMin);
     _settings.flowPulsePerLiter = _prefs.getUShort("fp", _settings.flowPulsePerLiter);
+    _settings.flowMinPulses     = _prefs.getUShort("fmp", _settings.flowMinPulses);
+    _settings.setControlEnabled = _prefs.getBool("setc", _settings.setControlEnabled);
     _settings.nrfTimeoutMs      = _prefs.getUShort("nt", _settings.nrfTimeoutMs);
     _settings.pumpActiveHigh    = _prefs.getUChar("pa", _settings.pumpActiveHigh);
     _settings.enableWatchdog    = _prefs.getUChar("wd", _settings.enableWatchdog);

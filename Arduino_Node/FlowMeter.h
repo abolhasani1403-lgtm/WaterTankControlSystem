@@ -29,8 +29,12 @@ public:
   /// Get current flow rate in mL/min (computed from last interval)
   uint16_t getFlowRateMlMin() const { return _flowRateMlMin; }
 
-  /// True if at least one pulse in the last check interval
-  bool isFlowing() const { return _lastIntervalPulses > 0; }
+  /// True if pulses meet threshold (0 = dry-run pulse cutoff disabled)
+  bool isFlowing() const { return (_minPulses == 0) ? true : (_lastIntervalPulses >= _minPulses); }
+
+  /// Set minimum pulses/sec to consider flowing (0 = never stop on dry)
+  void setMinPulses(uint16_t minP) { _minPulses = minP; }
+  uint16_t getMinPulses() const { return _minPulses; }
 
   /// Update flow rate (call once per second)
   void update();
@@ -51,6 +55,7 @@ private:
   uint16_t _flowRateMlMin;          // current rate
   uint32_t _totalMl;                // total volume since boot
   uint16_t _pulsePerLiter;          // calibration factor (default FLOW_PULSE_PER_LITER)
+  uint16_t _minPulses;              // min pulses/sec for dry-run detection (0 = off)
   uint32_t _lastUpdateMs;
 };
 

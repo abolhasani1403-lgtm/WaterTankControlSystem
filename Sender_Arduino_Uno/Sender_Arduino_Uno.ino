@@ -160,9 +160,9 @@ static void handleEspLine(const String& line) {
       sendNrfPacket(MSG_PUMP_CMD, &p, sizeof(p));
     }
   } else if (line.startsWith("$C,")) {
-    long v[7] = {0};
+    long v[9] = {0};
     int idx = 0, s = 3;
-    while (idx < 7) {
+    while (idx < 9) {
       int cm = line.indexOf(',', s);
       v[idx++] = (cm >= 0 ? line.substring(s, cm) : line.substring(s)).toInt();
       if (cm < 0) break;
@@ -178,6 +178,8 @@ static void handleEspLine(const String& line) {
       cfg.pumpActiveHigh      = (uint8_t)v[4];
       cfg.enableWatchdog      = (uint8_t)v[5];
       cfg.intakeSensorEnabled = (uint8_t)v[6];
+      cfg.flowMinPulses       = (idx >= 8) ? (uint16_t)v[7] : 1u;
+      cfg.setControlEnabled   = (idx >= 9) ? (uint8_t)v[8] : 0u;
       sendNrfPacket(MSG_CONFIG_UPDATE, &cfg, sizeof(cfg));
     }
   } else if (line.startsWith("$D,")) {

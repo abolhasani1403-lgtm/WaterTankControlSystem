@@ -22,6 +22,8 @@ public class AppSettings {
     public int    nrfTimeoutMs     = Constants.DEFAULT_NRF_TIMEOUT;
     public boolean pumpActiveHigh  = Constants.DEFAULT_PUMP_ACTIVE_HIGH;
     public int    flowPulsePerLiter= Constants.DEFAULT_FLOW_PULSE;
+    public int    flowMinPulses    = Constants.DEFAULT_FLOW_MIN_PULSES;
+    public boolean setControlEnabled = Constants.DEFAULT_SET_CONTROL_EN;
     public boolean enableWatchdog  = Constants.DEFAULT_ENABLE_WATCHDOG;
     public int    nrfChannel       = Constants.DEFAULT_NRF_CHANNEL;
     public boolean requireBothAgree= Constants.DEFAULT_REQUIRE_BOTH;

@@ -79,6 +79,8 @@ public final class Constants {
     public static final String PREF_NRF_TIMEOUT = "nrf_timeout_ms";
     public static final String PREF_PUMP_ACTIVE_HIGH = "pump_active_high";
     public static final String PREF_FLOW_PULSE = "flow_pulse_per_liter";
+    public static final String PREF_FLOW_MIN_PULSES = "flow_min_pulses";
+    public static final String PREF_SET_CONTROL_EN = "set_control_enabled";
     public static final String PREF_ENABLE_WATCHDOG = "enable_watchdog";
     public static final String PREF_NRF_CHANNEL = "nrf_channel";
     public static final String PREF_REQUIRE_BOTH = "require_both_agree";
@@ -106,6 +108,8 @@ public final class Constants {
     public static final int DEFAULT_NRF_TIMEOUT = 3000;
     public static final boolean DEFAULT_PUMP_ACTIVE_HIGH = true;
     public static final int DEFAULT_FLOW_PULSE = 450;
+    public static final int DEFAULT_FLOW_MIN_PULSES = 1;
+    public static final boolean DEFAULT_SET_CONTROL_EN = false;
     public static final boolean DEFAULT_ENABLE_WATCHDOG = true;
     public static final int DEFAULT_NRF_CHANNEL = 76;
     public static final boolean DEFAULT_REQUIRE_BOTH = false;
@@ -127,5 +131,5 @@ public final class Constants {
     // Developer info
     public static final String DEVELOPER_NAME = "احسان ابوالحسنی";
     public static final String DEVELOPER_NAME_EN = "Ehsan Abolhasani";
-    public static final String APP_VERSION = "3.2.1";
+    public static final String APP_VERSION = "3.3.2";
 }

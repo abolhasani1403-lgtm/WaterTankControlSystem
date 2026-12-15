@@ -21,8 +21,8 @@
  * ===================================================================== */
 #define FW_VERSION_MAJOR   3
 #define FW_VERSION_MINOR   0
-#define FW_VERSION_PATCH   1
-#define FW_VERSION_STRING  "3.0.1"
+#define FW_VERSION_PATCH   2
+#define FW_VERSION_STRING  "3.0.2"
 #define FW_BUILD_DATE      "2026-12-15"
 #define FW_AUTHOR          "Ehsan Abolhasani"
 
@@ -35,8 +35,8 @@
 #define PUMP_ACTIVE_HIGH   true   // true: HIGH=ON, false: LOW=ON
 
 /* YF-S201 Flow meter */
-#define PIN_FLOW_METER     (3)    // Digital pin 3 (INT1)
-#define FLOW_SENSOR_INTERRUPT  1  // INT1 vector number on Pro Mini
+#define PIN_FLOW_METER     (2)    // Digital pin 2 (INT0)
+#define FLOW_SENSOR_INTERRUPT  0  // INT0 vector number on Pro Mini
 #define FLOW_PULSE_PER_LITER 450 // YF-S201 calibration factor (approx)
 #define FLOW_DEBOUNCE_US  2000u  // 2ms debounce between pulses
 
@@ -49,10 +49,16 @@
  *   MISO = 12
  */
 
-/* Intake water presence sensor (Low-pressure switch or XKC-Y25 before pump) */
+/* Intake water presence sensor (Capacitive XKC-Y25 or low-pressure switch) */
 #define PIN_INTAKE_SENSOR  (4)    // Digital pin 4 (INPUT_PULLUP)
 #define INTAKE_SENSOR_ENABLED false // Can also be enabled dynamically from ESP32/App
 #define INTAKE_ACTIVE_LOW  true   // true: LOW=water present (switch closed to GND)
+
+/* Pump Set-Control dual reed switches (one side to GND, other side to pin) */
+#define PIN_SETCTRL_SW1    (3)    // Digital pin 3 (INPUT_PULLUP, active LOW to GND)
+#define PIN_SETCTRL_SW2    (9)    // Digital pin 9 (INPUT_PULLUP, active LOW to GND)
+#define SETCTRL_ENABLED    false  // Can be enabled/disabled dynamically from App
+#define SETCTRL_ACTIVE_LOW true   // true: LOW=switch closed to GND
 
 /* Status LED (Pro Mini has built-in LED on pin 13, but we use 13 for SPI SCK
  * so use pin 8 for external status LED)
@@ -101,7 +107,7 @@
  * ===================================================================== */
 #define MAX_PUMP_ON_HOURS      6u     // hard limit (anti-stick)
 #define MIN_PUMP_OFF_SEC       3u     // min off time before restart
-#define FLOW_MIN_PULSES_PER_CHECK 3u  // need at least 3 pulses in 6s
+#define FLOW_MIN_PULSES_DEFAULT 1u    // default min pulses/sec (0 = never stop on dry)
 #define VCC_MIN_MV             4500u  // brownout detection threshold
 
 /* ========================================================================

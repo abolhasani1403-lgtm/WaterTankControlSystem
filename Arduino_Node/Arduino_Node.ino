@@ -54,11 +54,21 @@ static bool g_hasSensorData = false;
 // Configuration
 static uint16_t g_flowPulsePerLiter = FLOW_PULSE_PER_LITER;
 static bool     g_intakeSensorEnabled = INTAKE_SENSOR_ENABLED;
+static bool     g_setControlEnabled   = SETCTRL_ENABLED;
 
 static bool isIntakeWaterPresent() {
   if (!g_intakeSensorEnabled) return true;
   int v = digitalRead(PIN_INTAKE_SENSOR);
   return INTAKE_ACTIVE_LOW ? (v == LOW) : (v == HIGH);
+}
+
+static bool isSetControlWaterPresent() {
+  if (!g_setControlEnabled) return true;
+  bool sw1 = SETCTRL_ACTIVE_LOW ? (digitalRead(PIN_SETCTRL_SW1) == LOW)
+                                : (digitalRead(PIN_SETCTRL_SW1) == HIGH);
+  bool sw2 = SETCTRL_ACTIVE_LOW ? (digitalRead(PIN_SETCTRL_SW2) == LOW)
+                                : (digitalRead(PIN_SETCTRL_SW2) == HIGH);
+  return (sw1 || sw2);
 }
 
 /// Get supply voltage in mV (read via voltage divider on A0)
@@ -183,6 +193,8 @@ static void applyConfig(const ConfigUpdatePayload& cfg) {
     g_flowMeter.setPulsePerLiter(g_flowPulsePerLiter);
   }
   g_intakeSensorEnabled = (cfg.intakeSensorEnabled != 0);
+  g_flowMeter.setMinPulses(cfg.flowMinPulses);
+  g_setControlEnabled = (cfg.setControlEnabled != 0);
 }
 
 void setup() {
@@ -207,6 +219,8 @@ void setup() {
 
   // Pin modes
   pinMode(PIN_INTAKE_SENSOR, INPUT_PULLUP);
+  pinMode(PIN_SETCTRL_SW1, INPUT_PULLUP);
+  pinMode(PIN_SETCTRL_SW2, INPUT_PULLUP);
   pinMode(PIN_STATUS_LED, OUTPUT);
   pinMode(PIN_VCC_SENSE, INPUT);
   digitalWrite(PIN_STATUS_LED, HIGH);
@@ -289,6 +303,12 @@ void loop() {
 
   // Intake water presence protection (no repeated pump start/stop)
   if (g_intakeSensorEnabled && !isIntakeWaterPresent() && g_pump.isPumpOn()) {
+    g_pump.requestOff(REASON_NO_INTAKE_WATER);
+  }
+
+  // Pump Set-Control dual reed switches protection (checked after startup grace period)
+  if (g_setControlEnabled && !isSetControlWaterPresent() &&
+      g_pump.getState() == PumpController::State::RUNNING) {
     g_pump.requestOff(REASON_NO_INTAKE_WATER);
   }
 

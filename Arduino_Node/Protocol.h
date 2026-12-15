@@ -178,7 +178,9 @@ struct ConfigUpdatePayload {
   uint8_t  pumpActiveHigh;     // 1 = active high relay
   uint8_t  enableWatchdog;     // 1/0
   uint8_t  intakeSensorEnabled;// 1/0
-  uint8_t  reserved[16];
+  uint16_t flowMinPulses;      // min pulses/sec for flow (0 = never stop on dry)
+  uint8_t  setControlEnabled;  // 1/0 dual reed switches from pump set-control
+  uint8_t  reserved[13];
 };
 #pragma pack(pop)
 static_assert(sizeof(ConfigUpdatePayload) <= NRF_PAYLOAD_SIZE, "ConfigUpdatePayload too big");

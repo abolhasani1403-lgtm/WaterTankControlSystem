@@ -37,6 +37,8 @@ public class SettingsStorage {
         s.nrfTimeoutMs      = prefs.getInt(Constants.PREF_NRF_TIMEOUT, Constants.DEFAULT_NRF_TIMEOUT);
         s.pumpActiveHigh    = prefs.getBoolean(Constants.PREF_PUMP_ACTIVE_HIGH, Constants.DEFAULT_PUMP_ACTIVE_HIGH);
         s.flowPulsePerLiter = prefs.getInt(Constants.PREF_FLOW_PULSE, Constants.DEFAULT_FLOW_PULSE);
+        s.flowMinPulses     = prefs.getInt(Constants.PREF_FLOW_MIN_PULSES, Constants.DEFAULT_FLOW_MIN_PULSES);
+        s.setControlEnabled = prefs.getBoolean(Constants.PREF_SET_CONTROL_EN, Constants.DEFAULT_SET_CONTROL_EN);
         s.enableWatchdog    = prefs.getBoolean(Constants.PREF_ENABLE_WATCHDOG, Constants.DEFAULT_ENABLE_WATCHDOG);
         s.nrfChannel        = prefs.getInt(Constants.PREF_NRF_CHANNEL, Constants.DEFAULT_NRF_CHANNEL);
         s.requireBothAgree  = prefs.getBoolean(Constants.PREF_REQUIRE_BOTH, Constants.DEFAULT_REQUIRE_BOTH);
@@ -68,6 +70,8 @@ public class SettingsStorage {
         e.putInt(Constants.PREF_NRF_TIMEOUT, s.nrfTimeoutMs);
         e.putBoolean(Constants.PREF_PUMP_ACTIVE_HIGH, s.pumpActiveHigh);
         e.putInt(Constants.PREF_FLOW_PULSE, s.flowPulsePerLiter);
+        e.putInt(Constants.PREF_FLOW_MIN_PULSES, s.flowMinPulses);
+        e.putBoolean(Constants.PREF_SET_CONTROL_EN, s.setControlEnabled);
         e.putBoolean(Constants.PREF_ENABLE_WATCHDOG, s.enableWatchdog);
         e.putInt(Constants.PREF_NRF_CHANNEL, s.nrfChannel);
         e.putBoolean(Constants.PREF_REQUIRE_BOTH, s.requireBothAgree);
