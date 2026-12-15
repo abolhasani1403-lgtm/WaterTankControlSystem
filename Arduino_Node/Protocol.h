@@ -88,7 +88,9 @@ enum AlarmFlag : uint16_t {
   ALARM_SYSTEM         = 0x0200u,
   ALARM_ULTRASONIC_BAD = 0x0400u,
   ALARM_CONFIG_ERROR   = 0x0800u,
-  ALARM_EMERGENCY      = 0x1000u
+  ALARM_EMERGENCY      = 0x1000u,
+  ALARM_US_LOW_LEVEL   = 0x2000u,
+  ALARM_US_OVERFLOW    = 0x4000u
 };
 
 /* ---- Sensor Mode (set from app) ---- */
