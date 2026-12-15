@@ -163,6 +163,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
     @Override
     public void onPause() {
         super.onPause();
+        handler.removeCallbacksAndMessages(null);
         if (ble != null) ble.removeListener(this);
     }
 
