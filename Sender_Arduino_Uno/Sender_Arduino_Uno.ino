@@ -20,6 +20,9 @@ static uint32_t g_lastEspSendMs = 0;
 
 static uint16_t g_usMm = 0;
 static bool     g_usValid = false;
+static uint16_t g_usCandidateMm = 0;
+static uint8_t  g_usJumpStreak = 0;
+static uint8_t  g_usInvalidStreak = 0;
 static bool     g_fLow = false;
 static bool     g_fHigh = false;
 
@@ -98,30 +101,60 @@ static void readSensors() {
   g_fLow  = (digitalRead(PIN_FLOAT_LOW)  == (FLOAT_ACTIVE_LOW ? LOW : HIGH));
   g_fHigh = (digitalRead(PIN_FLOAT_HIGH) == (FLOAT_ACTIVE_LOW ? LOW : HIGH));
 
-  // Take 3 samples and pick median/valid; immediately clear g_usMm=0 if unplugged/invalid
+  // Take 3 quick samples and pick median
   uint16_t s[3];
   uint8_t validCnt = 0;
   for (uint8_t i = 0; i < 3; i++) {
     uint16_t v = readOneUltrasonicMm();
     if (v > 0) s[validCnt++] = v;
-    delay(10);
+    delay(15);
   }
-  if (validCnt == 0) {
-    g_usMm = 0;
-    g_usValid = false;
-  } else if (validCnt == 1) {
-    g_usMm = s[0];
-    g_usValid = true;
+  uint16_t newMm = 0;
+  if (validCnt == 1) {
+    newMm = s[0];
   } else if (validCnt == 2) {
-    g_usMm = (uint16_t)((s[0] + s[1]) / 2u);
-    g_usValid = true;
-  } else {
-    // Sort 3 elements
+    newMm = (uint16_t)((s[0] + s[1]) / 2u);
+  } else if (validCnt == 3) {
     if (s[0] > s[1]) { uint16_t t = s[0]; s[0] = s[1]; s[1] = t; }
     if (s[1] > s[2]) { uint16_t t = s[1]; s[1] = s[2]; s[2] = t; }
     if (s[0] > s[1]) { uint16_t t = s[0]; s[0] = s[1]; s[1] = t; }
-    g_usMm = s[1];
-    g_usValid = true;
+    newMm = s[1];
+  }
+
+  // Spike & fault debouncing
+  if (newMm == 0) {
+    g_usJumpStreak = 0;
+    if (g_usInvalidStreak < 255) g_usInvalidStreak++;
+    if (g_usInvalidStreak >= US_DEBOUNCE_CONFIRM_CNT) {
+      g_usMm = 0;
+      g_usValid = false;
+    }
+  } else {
+    g_usInvalidStreak = 0;
+    if (!g_usValid) {
+      g_usMm = newMm;
+      g_usValid = true;
+      g_usJumpStreak = 0;
+    } else {
+      uint16_t diff = (newMm > g_usMm) ? (newMm - g_usMm) : (g_usMm - newMm);
+      if (diff <= US_SPIKE_THRESHOLD_MM) {
+        g_usMm = newMm;
+        g_usJumpStreak = 0;
+      } else {
+        uint16_t candDiff = (newMm > g_usCandidateMm) ? (newMm - g_usCandidateMm) : (g_usCandidateMm - newMm);
+        if (g_usJumpStreak == 0 || candDiff > US_SPIKE_THRESHOLD_MM) {
+          g_usCandidateMm = newMm;
+          g_usJumpStreak = 1;
+        } else {
+          g_usJumpStreak++;
+          g_usCandidateMm = (uint16_t)((g_usCandidateMm + newMm) / 2u);
+          if (g_usJumpStreak >= US_DEBOUNCE_CONFIRM_CNT) {
+            g_usMm = newMm;
+            g_usJumpStreak = 0;
+          }
+        }
+      }
+    }
   }
 }
 
@@ -256,7 +289,10 @@ void loop() {
 
   pollNrf();
 
-  if (now - g_lastSensorMs >= 200u) {
+  // Read reed switches fast, and ultrasonic every US_READ_INTERVAL_MS (2.5s)
+  g_fLow  = (digitalRead(PIN_FLOAT_LOW)  == (FLOAT_ACTIVE_LOW ? LOW : HIGH));
+  g_fHigh = (digitalRead(PIN_FLOAT_HIGH) == (FLOAT_ACTIVE_LOW ? LOW : HIGH));
+  if (now - g_lastSensorMs >= US_READ_INTERVAL_MS) {
     g_lastSensorMs = now;
     readSensors();
   }

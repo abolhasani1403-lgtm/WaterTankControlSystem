@@ -148,7 +148,8 @@ static void handlePumpCmd(const PumpCmdPayload& cmd) {
   switch (cmd.cmd) {
     case PUMP_CMD_ON:
       // Only allow ON if NRF link is up and no critical alarm
-      if (g_nrf.isLinkUp() && isIntakeWaterPresent() &&
+      // When Set-Control is enabled, reed switches replace capacitive intake check
+      if (g_nrf.isLinkUp() && (g_setControlEnabled || isIntakeWaterPresent()) &&
           g_pump.getState() != PumpController::State::FAULT) {
         g_pump.requestOn(cmd.reason);
       }
@@ -258,7 +259,9 @@ void loop() {
 
   g_nrf.update();
   g_flowMeter.update();
-  g_pump.update(g_flowMeter.isFlowing(), g_flowMeter.getFlowRateMlMin());
+  // When Set-Control reed switches are enabled, they replace Flowmeter + Capacitive sensor
+  bool effectiveFlow = g_setControlEnabled ? isSetControlWaterPresent() : g_flowMeter.isFlowing();
+  g_pump.update(effectiveFlow, g_flowMeter.getFlowRateMlMin());
 
   // Process incoming pump commands
   PumpCmdPayload cmd;
@@ -301,14 +304,8 @@ void loop() {
     g_nrf.sendAlarm(ALARM_NRF_TIMEOUT, 0);
   }
 
-  // Intake water presence protection (no repeated pump start/stop)
-  if (g_intakeSensorEnabled && !isIntakeWaterPresent() && g_pump.isPumpOn()) {
-    g_pump.requestOff(REASON_NO_INTAKE_WATER);
-  }
-
-  // Pump Set-Control dual reed switches protection (checked after startup grace period)
-  if (g_setControlEnabled && !isSetControlWaterPresent() &&
-      g_pump.getState() == PumpController::State::RUNNING) {
+  // Intake water presence protection (used when Set-Control is NOT replacing it)
+  if (!g_setControlEnabled && g_intakeSensorEnabled && !isIntakeWaterPresent() && g_pump.isPumpOn()) {
     g_pump.requestOff(REASON_NO_INTAKE_WATER);
   }
 

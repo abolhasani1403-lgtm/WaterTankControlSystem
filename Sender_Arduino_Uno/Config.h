@@ -4,7 +4,7 @@
 #include <Arduino.h>
 #include <RF24.h>
 
-#define FW_VERSION_STRING "3.0.2"
+#define FW_VERSION_STRING "3.0.3"
 
 // Tank sensors on Arduino Uno
 #define PIN_US_TRIG       A0
@@ -13,9 +13,12 @@
 #define PIN_FLOAT_HIGH    A3
 #define FLOAT_ACTIVE_LOW  true
 
-#define US_TIMEOUT_US     25000u
-#define US_MIN_DIST_MM    20u
-#define US_MAX_DIST_MM    4000u
+#define US_TIMEOUT_US            25000u
+#define US_MIN_DIST_MM           20u
+#define US_MAX_DIST_MM           4000u
+#define US_READ_INTERVAL_MS      2500u  // Read ultrasonic every 2.5 seconds
+#define US_SPIKE_THRESHOLD_MM    100u   // >100mm jump requires debounce confirmation
+#define US_DEBOUNCE_CONFIRM_CNT  3u     // Need 3 consecutive readings to confirm jump or fault
 
 // UART link to ESP32-C3 (GPIO4=RX, GPIO5=TX)
 #define PIN_ESP_RX        2   // Connect to ESP32 GPIO5 (TX)

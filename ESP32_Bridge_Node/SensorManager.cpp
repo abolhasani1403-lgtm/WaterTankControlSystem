@@ -96,13 +96,16 @@ void SensorManager::update() {
     }
   }
 
-  computeLevel();
-
   if (_mode == SENSOR_MODE_HYBRID) {
     crossCheck();
+    if (_mismatch) {
+      _sensorFailFlags |= ALARM_ULTRASONIC_BAD;
+    }
   } else {
     _mismatch = false;
   }
+
+  computeLevel();
 }
 
 uint16_t SensorManager::readUltrasonic() {
@@ -206,7 +209,10 @@ void SensorManager::computeLevel() {
     }
 
     case SENSOR_MODE_HYBRID: {
-      if (_usValid) {
+      // If ultrasonic is valid AND agrees with reed switches (_mismatch == false), use ultrasonic.
+      // If ultrasonic faults or gives mismatched/erroneous readings, take ultrasonic out of service
+      // and seamlessly fall back to the reed switches for level control.
+      if (_usValid && !_mismatch) {
         int32_t lv = static_cast<int32_t>(sensorToEmptyMm)
                    - static_cast<int32_t>(_ultrasonicMm)
                    + static_cast<int32_t>(_offsetMm);
@@ -215,15 +221,27 @@ void SensorManager::computeLevel() {
         if (lv > usableSpanMm) lv = usableSpanMm;
         levelMm = static_cast<uint16_t>(lv);
         pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / usableSpanMm);
-      } else if (_floatHighState) {
-        levelMm = usableSpanMm;
-        pct = 100;
-      } else if (_floatLowState) {
-        levelMm = usableSpanMm / 2;
-        pct = 50;
       } else {
-        levelMm = 0;
-        pct = 0;
+        uint16_t hallLowDist = _hallHighDistMm + HALL_SPACING_MM;
+        if (_floatHighState) {
+          int32_t lv = static_cast<int32_t>(sensorToEmptyMm) - static_cast<int32_t>(_hallHighDistMm);
+          if (lv < 0) lv = 0;
+          if (lv > _tankHeightMm) lv = _tankHeightMm;
+          levelMm = static_cast<uint16_t>(lv);
+          pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / _tankHeightMm);
+        } else if (_floatLowState) {
+          int32_t midDist = static_cast<int32_t>(_hallHighDistMm) + (HALL_SPACING_MM / 2);
+          int32_t lv = static_cast<int32_t>(sensorToEmptyMm) - midDist;
+          if (lv < 0) lv = 0;
+          if (lv > _tankHeightMm) lv = _tankHeightMm;
+          levelMm = static_cast<uint16_t>(lv);
+          pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / _tankHeightMm);
+        } else {
+          int32_t lv = static_cast<int32_t>(sensorToEmptyMm) - static_cast<int32_t>(hallLowDist) - 100;
+          if (lv < 0) lv = 0;
+          levelMm = static_cast<uint16_t>(lv);
+          pct = static_cast<uint8_t>((uint32_t)levelMm * 100u / _tankHeightMm);
+        }
       }
       break;
     }
