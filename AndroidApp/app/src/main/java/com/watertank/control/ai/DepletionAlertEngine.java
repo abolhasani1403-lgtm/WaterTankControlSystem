@@ -62,6 +62,7 @@ public class DepletionAlertEngine {
 
     private float lastPct = 100f;
     private float lastDrainRatePctPerHour = 8f;
+    private long lastEmaSampleMs = 0L;
 
     private DepletionAlertEngine(Context ctx) {
         this.appContext = ctx.getApplicationContext();
@@ -156,7 +157,7 @@ public class DepletionAlertEngine {
                 sentAbnormalPumpOff = false;
                 manualStopFlag = false;
             } else if (turnedOff) {
-                boolean isDryRun = (t.alarms & (Constants.ALARM_DRY_RUN | Constants.ALARM_FLOW_TIMEOUT)) != 0 || isCutNow;
+                boolean isDryRun = (t.alarms & (Constants.ALARM_DRY_RUN | Constants.ALARM_FLOW_TIMEOUT)) != 0 || !t.intakeWaterOk;
                 boolean isEmergency = (t.alarms & Constants.ALARM_EMERGENCY) != 0;
                 boolean isManual = manualStopFlag || isEmergency;
 
@@ -221,6 +222,13 @@ public class DepletionAlertEngine {
             instDrain = Math.abs(netRatePctPerHour);
         }
         lastDrainRatePctPerHour = instDrain > 0f ? instDrain : emaRate;
+
+        // Real-world 7x24 EMA learning: record consumption every 15 min when pump is OFF and tank is draining
+        if (!t.pumpState && isDropping && (nowMs - lastEmaSampleMs) >= 15L * 60L * 1000L) {
+            lastEmaSampleMs = nowMs;
+            int dow = smartMgr.getTodayPersianDow();
+            smartMgr.recordConsumptionSample(dow, activeHour, Math.abs(netRatePctPerHour), pct, t.intakeWaterOk);
+        }
 
         // Manager-only overflow notice
         if (settings.usAlarmEnabled && pct >= settings.usAlarmHighPct && !sentUsHigh) {
@@ -467,7 +475,7 @@ public class DepletionAlertEngine {
             int h = (startHour + (int) ((step * stepHours))) % 24;
             boolean waterCut = smartMgr.isWaterCutAt(h);
             boolean powerCut = smartMgr.isPowerCutAt(h);
-            double cons = smartMgr.getConsumptionPctForHour(h) * smartMgr.getDemoConsumptionMult();
+            double cons = smartMgr.getConsumptionPctForHour(h);
             double netPerHour = (!waterCut && !powerCut) ? (18.0 - cons) : (-cons);
             pctSim = Math.max(0.0, Math.min(100.0, pctSim + netPerHour * stepHours));
             if (pctSim >= 90.0) {

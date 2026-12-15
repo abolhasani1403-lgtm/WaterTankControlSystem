@@ -37,14 +37,14 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
     private TankView tankView;
     private TextView tvLevelPct, tvLevelHeight, tvVolume, tvUsDistance, tvFloorRange;
     private TextView tvPump, tvFlow, tvFloatLow, tvFloatHigh, tvUs, tvSensorMode, tvNrf, tvBle;
-    private TextView tvConnState, tvActiveAlarms, tvDemoClock, tvDemoForecast;
+    private TextView tvConnState, tvActiveAlarms;
     private TextView tvSystemState, tvBleState, tvNrfState, tvPumpState, tvErrorState;
     private View indicatorPump, indicatorFlow, indicatorFloatLow, indicatorFloatHigh;
     private View indicatorUS, indicatorNRF, indicatorBLE;
     private View indicatorSystemState, indicatorBleState, indicatorNrfState, indicatorPumpState;
     private View layoutErrorState, cardEquipmentStatus, cardPumpControl, cardAlarms;
     private MaterialButton btnPumpOn, btnPumpOff, btnPumpAuto, btnEmergencyOff, btnResetAlarms;
-    private MaterialButton btnConnect, btnDisconnect, btnDemoMode;
+    private MaterialButton btnConnect, btnDisconnect;
 
     private BLEConnectionManager ble;
     private AppSettings settings;
@@ -96,9 +96,6 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
 
         btnConnect = v.findViewById(R.id.btnConnect);
         btnDisconnect = v.findViewById(R.id.btnDisconnect);
-        btnDemoMode = v.findViewById(R.id.btnDemoMode);
-        tvDemoClock = v.findViewById(R.id.tvDemoClock);
-        tvDemoForecast = v.findViewById(R.id.tvDemoForecast);
 
         indicatorPump = v.findViewById(R.id.indicatorPump);
         indicatorFlow = v.findViewById(R.id.indicatorFlow);
@@ -129,14 +126,6 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         btnDisconnect.setOnClickListener(btn -> {
             ble.disconnect();
         });
-        btnDemoMode.setOnClickListener(btn -> {
-            if (ble.isDemoMode()) {
-                ble.stopDemoMode();
-            } else {
-                ble.startDemoMode();
-            }
-            applyRoleUi();
-        });
 
         // Apply initial empty state
         applyEmptyState();
@@ -157,7 +146,6 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         }
         BLEManager.State s = ble.getConnectionState();
         onConnectionStateChanged(s);
-        updateDemoButtonUi();
     }
 
     @Override
@@ -178,42 +166,6 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
         }
         if (cardAlarms != null) {
             cardAlarms.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
-        }
-        if (btnDemoMode != null) {
-            btnDemoMode.setVisibility(isAdmin ? View.VISIBLE : View.GONE);
-        }
-        if (!isAdmin && ble != null && ble.isDemoMode()) {
-            ble.stopDemoMode();
-        }
-        updateDemoButtonUi();
-    }
-
-    private void updateDemoButtonUi() {
-        boolean isAdmin = AuthManager.getInstance(requireContext()).isAdmin();
-        if (!isAdmin) {
-            if (btnDemoMode != null) btnDemoMode.setVisibility(View.GONE);
-            if (tvDemoClock != null) tvDemoClock.setVisibility(View.GONE);
-            if (tvDemoForecast != null) tvDemoForecast.setVisibility(View.GONE);
-            return;
-        }
-        if (btnDemoMode == null || ble == null || !isAdded()) return;
-        btnDemoMode.setVisibility(View.VISIBLE);
-        if (ble.isDemoMode()) {
-            btnDemoMode.setText("توقف حالت دمو");
-            btnDemoMode.setTextColor(color(R.color.status_warning));
-            if (tvDemoClock != null) {
-                tvDemoClock.setVisibility(View.VISIBLE);
-                tvDemoClock.setText("🕒 " + ble.getDemoClockText());
-            }
-            if (tvDemoForecast != null) {
-                tvDemoForecast.setVisibility(View.VISIBLE);
-                tvDemoForecast.setText(ble.getDemoForecastSummaryFa());
-            }
-        } else {
-            btnDemoMode.setText("اجرای حالت دمو (شبیه‌ساز سنسورها)");
-            btnDemoMode.setTextColor(color(R.color.brand_accent));
-            if (tvDemoClock != null) tvDemoClock.setVisibility(View.GONE);
-            if (tvDemoForecast != null) tvDemoForecast.setVisibility(View.GONE);
         }
     }
 
@@ -259,8 +211,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
 
     @Override
     public void onTelemetry(Telemetry t) {
-        handler.post(this::updateDemoButtonUi);
-        handler.post(() -> {
+                handler.post(() -> {
             // Update tank level
             if (t.levelPct >= 0 && t.levelPct <= 100) {
                 tankView.setLevel(t.levelPct);
@@ -476,7 +427,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
 
             switch (state) {
                 case READY:
-                    stateText = (ble != null && ble.isDemoMode()) ? "حالت دمو فعال" : "متصل";
+                    stateText = "متصل";
                     stateColor = color(R.color.status_ok);
                     connected = true;
                     canConnect = false;
@@ -528,8 +479,7 @@ public class DashboardFragment extends Fragment implements BLEConnectionManager.
             // Update button states
             btnConnect.setEnabled(canConnect);
             btnDisconnect.setEnabled(connected);
-            updateDemoButtonUi();
-
+    
             // Update system state display
             if (!connected) {
                 tvSystemState.setText("منتظر اتصال اپراتور...");

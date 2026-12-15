@@ -108,7 +108,7 @@ public final class Constants {
     public static final int DEFAULT_FLOW_PULSE = 450;
     public static final boolean DEFAULT_ENABLE_WATCHDOG = true;
     public static final int DEFAULT_NRF_CHANNEL = 76;
-    public static final boolean DEFAULT_REQUIRE_BOTH = true;
+    public static final boolean DEFAULT_REQUIRE_BOTH = false;
     public static final boolean DEFAULT_AUTO_CONTROL = true;
     public static final boolean DEFAULT_US_ENABLED = true;
     public static final boolean DEFAULT_FLOW_SENSOR_ENABLED = true;
@@ -127,5 +127,5 @@ public final class Constants {
     // Developer info
     public static final String DEVELOPER_NAME = "احسان ابوالحسنی";
     public static final String DEVELOPER_NAME_EN = "Ehsan Abolhasani";
-    public static final String APP_VERSION = "2.4";
+    public static final String APP_VERSION = "3.1.1";
 }

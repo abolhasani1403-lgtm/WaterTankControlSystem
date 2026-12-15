@@ -71,13 +71,6 @@
                         android:text="@string/dash_mode_hybrid"
                         android:textSize="12sp" />
                 </com.google.android.material.button.MaterialButtonToggleGroup>
-
-                <CheckBox
-                    android:id="@+id/cbRequireBoth"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="@string/settings_require_both_agree"
-                    android:layout_marginTop="@dimen/spacing_s" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
@@ -271,6 +264,14 @@
                     android:layout_height="wrap_content"
                     android:text="استفاده از سنسور فلومتر (خاموش = خارج از مدار برای راه‌اندازی)"
                     android:checked="true"
+                    android:layout_marginBottom="@dimen/spacing_s" />
+
+                <CheckBox
+                    android:id="@+id/cbIntakeSensorEnabled"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:checked="false"
+                    android:text="سنسور تشخیص آب ورودی قبل از پمپ فعال است (پرشر سوئیچ / خازنی)"
                     android:layout_marginBottom="@dimen/spacing_s" />
 
                 <com.google.android.material.textfield.TextInputLayout

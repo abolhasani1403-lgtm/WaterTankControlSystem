@@ -10,7 +10,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.GridLayout;
-import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -39,9 +38,8 @@ import java.util.Locale;
 public class SmartAiFragment extends Fragment {
 
     private TextView tvSmartPhase, tvSmartThresholds, tvProbeAndFallbackStatus, tvSeasonalStats, tvDepletionStatus;
-    private TextView tvSimHourLabel, tvDemoSpeedLabel, tvDemoConsMultLabel, tvAiSummary, tvSelectedDateInfo, tvSpecialDatesList, tvJalaliMonthYear;
-    private CheckBox cbAiEnabled, cbIntakeSensorEnabled, cbUseSimHour, cbIsHoliday, cbNotifyPhone, cbTelegramEnabled;
-    private SeekBar seekSimHour, seekDemoSpeed, seekDemoConsMult;
+    private TextView tvAiSummary, tvSelectedDateInfo, tvSpecialDatesList, tvJalaliMonthYear;
+    private CheckBox cbAiEnabled, cbIsHoliday, cbNotifyPhone, cbTelegramEnabled;
     private GridLayout gridShamsiCalendar;
     private MaterialButton btnPrevMonth, btnNextMonth, btnToggleSpecialDay, btnSyncToEsp32, btnTestTelegram, btnRunAiAnalyze, btnSaveOutageOnly;
     private View cardGapGpt, cardTelegramAlerts;
@@ -67,9 +65,6 @@ public class SmartAiFragment extends Fragment {
         tvProbeAndFallbackStatus = v.findViewById(R.id.tvProbeAndFallbackStatus);
         tvSeasonalStats = v.findViewById(R.id.tvSeasonalStats);
         tvDepletionStatus = v.findViewById(R.id.tvDepletionStatus);
-        tvSimHourLabel = v.findViewById(R.id.tvSimHourLabel);
-        tvDemoSpeedLabel = v.findViewById(R.id.tvDemoSpeedLabel);
-        tvDemoConsMultLabel = v.findViewById(R.id.tvDemoConsMultLabel);
         tvAiSummary = v.findViewById(R.id.tvAiSummary);
         tvSelectedDateInfo = v.findViewById(R.id.tvSelectedDateInfo);
         tvSpecialDatesList = v.findViewById(R.id.tvSpecialDatesList);
@@ -78,12 +73,7 @@ public class SmartAiFragment extends Fragment {
         cbAiEnabled = v.findViewById(R.id.cbAiEnabled);
         cbNotifyPhone = v.findViewById(R.id.cbNotifyPhone);
         cbTelegramEnabled = v.findViewById(R.id.cbTelegramEnabled);
-        cbIntakeSensorEnabled = v.findViewById(R.id.cbIntakeSensorEnabled);
-        cbUseSimHour = v.findViewById(R.id.cbUseSimHour);
         cbIsHoliday = v.findViewById(R.id.cbIsHoliday);
-        seekSimHour = v.findViewById(R.id.seekSimHour);
-        seekDemoSpeed = v.findViewById(R.id.seekDemoSpeed);
-        seekDemoConsMult = v.findViewById(R.id.seekDemoConsMult);
 
         gridShamsiCalendar = v.findViewById(R.id.gridShamsiCalendar);
         btnPrevMonth = v.findViewById(R.id.btnPrevMonth);
@@ -137,7 +127,6 @@ public class SmartAiFragment extends Fragment {
             renderShamsiCalendar();
             updateCalendarInfo();
             updateStatusCard();
-            BLEConnectionManager.getInstance(requireContext()).refreshDemoFromSettings();
             String disp = PersianCalendarHelper.formatJalaliDisplay(selectedDateKey);
             String msg = marked
                     ? "تاریخ " + disp + " به‌عنوان روز خاص (مصرف بالا) ثبت شد"
@@ -147,7 +136,6 @@ public class SmartAiFragment extends Fragment {
 
         btnSyncToEsp32.setOnClickListener(btn -> {
             smartMgr.setAiEnabled(cbAiEnabled.isChecked());
-            smartMgr.setIntakeSensorEnabled(cbIntakeSensorEnabled.isChecked());
             TelegramNotificationManager tm = TelegramNotificationManager.getInstance(requireContext());
             tm.setPhoneNotifyEnabled(cbNotifyPhone.isChecked());
             tm.setTelegramEnabled(cbTelegramEnabled.isChecked());
@@ -163,52 +151,6 @@ public class SmartAiFragment extends Fragment {
                            : "بلوتوث متصل نیست؛ برنامه در اتصال بعدی خودکار ارسال می‌شود",
                         Toast.LENGTH_SHORT).show();
             });
-        });
-
-        seekSimHour.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                smartMgr.setDemoSimHour(progress);
-                if (fromUser) {
-                    smartMgr.save();
-                    BLEConnectionManager.getInstance(requireContext()).refreshDemoFromSettings();
-                }
-                updateStatusCard();
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-
-        seekDemoSpeed.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                int speed = Math.max(1, progress + 1);
-                smartMgr.setDemoTimeSpeedMinPerSec(speed);
-                if (fromUser) smartMgr.save();
-                tvDemoSpeedLabel.setText(String.format(Locale.US,
-                        "سرعت حرکت زمان دمو: %d دقیقه در هر ثانیه", speed));
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-
-        seekDemoConsMult.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                float mult = 0.3f + (progress * 0.1f);
-                smartMgr.setDemoConsumptionMult(mult);
-                if (fromUser) smartMgr.save();
-                tvDemoConsMultLabel.setText(String.format(Locale.US,
-                        "ضریب مصرف ساختمان در دمو: %.1fx", mult));
-            }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
-        });
-
-        cbUseSimHour.setOnCheckedChangeListener((btn, checked) -> {
-            smartMgr.setDemoUseSimHour(checked);
-            smartMgr.save();
-            updateStatusCard();
         });
 
         btnTestTelegram.setOnClickListener(btn -> {
@@ -239,12 +181,7 @@ public class SmartAiFragment extends Fragment {
 
     private void populateUi() {
         cbAiEnabled.setChecked(smartMgr.isAiEnabled());
-        cbIntakeSensorEnabled.setChecked(smartMgr.isIntakeSensorEnabled());
-        cbUseSimHour.setChecked(smartMgr.isDemoUseSimHour());
         cbIsHoliday.setChecked(smartMgr.isHoliday());
-        seekSimHour.setProgress(smartMgr.getDemoSimHour());
-        seekDemoSpeed.setProgress(Math.max(0, smartMgr.getDemoTimeSpeedMinPerSec() - 1));
-        seekDemoConsMult.setProgress(Math.max(0, Math.min(27, Math.round((smartMgr.getDemoConsumptionMult() - 0.3f) / 0.1f))));
         etWaterCutHours.setText(smartMgr.getWaterCutText());
         etPowerCutHours.setText(smartMgr.getPowerCutText());
         etApiKey.setText(smartMgr.getApiKey());
@@ -391,13 +328,6 @@ public class SmartAiFragment extends Fragment {
         String todayName = SmartScheduleManager.getPersianDayName(smartMgr.getTodayPersianDow());
         String tehranClock = PersianCalendarHelper.getTehranTimeString();
         String todayShamsi = PersianCalendarHelper.formatJalaliDisplay(SmartScheduleManager.getTodayDateKey());
-
-        tvSimHourLabel.setText(String.format(Locale.US, "ساعت شبیه‌سازی: %02d:%02d",
-                smartMgr.getDemoSimHour(), smartMgr.getDemoSimMinute()));
-        tvDemoSpeedLabel.setText(String.format(Locale.US,
-                "سرعت حرکت زمان دمو: %d دقیقه در هر ثانیه", smartMgr.getDemoTimeSpeedMinPerSec()));
-        tvDemoConsMultLabel.setText(String.format(Locale.US,
-                "ضریب مصرف ساختمان در دمو: %.1fx", smartMgr.getDemoConsumptionMult()));
         tvSmartPhase.setText(String.format(Locale.US,
                 "تهران %s (%s — ساعت %s) | فاز %02d:00: %s",
                 todayShamsi, todayName, tehranClock, h, smartMgr.getPhaseNameForHour(h)));
@@ -409,7 +339,7 @@ public class SmartAiFragment extends Fragment {
         ));
 
         BLEConnectionManager bleMgr = BLEConnectionManager.getInstance(requireContext());
-        boolean connected = bleMgr.isDemoMode() || bleMgr.getBle().getState() == BLEManager.State.READY;
+        boolean connected = bleMgr.getBle().getState() == BLEManager.State.READY;
         String extra = smartMgr.isSpikeBoostActive() ? " | " + smartMgr.getLastSpikeInfo() : "";
         tvProbeAndFallbackStatus.setText(
                 smartMgr.getProbeStatusText(h) + "\n" + smartMgr.getControlModeStatus(connected) + extra);
@@ -419,8 +349,6 @@ public class SmartAiFragment extends Fragment {
 
     private void saveAndRunAi() {
         smartMgr.setAiEnabled(cbAiEnabled.isChecked());
-        smartMgr.setIntakeSensorEnabled(cbIntakeSensorEnabled.isChecked());
-        smartMgr.setDemoUseSimHour(cbUseSimHour.isChecked());
         smartMgr.setHoliday(cbIsHoliday.isChecked());
         smartMgr.setWaterCutText(getTxt(etWaterCutHours));
         smartMgr.setPowerCutText(getTxt(etPowerCutHours));
@@ -436,7 +364,6 @@ public class SmartAiFragment extends Fragment {
         tm.save();
         smartMgr.recomputeLocalSchedule();
         updateStatusCard();
-        BLEConnectionManager.getInstance(requireContext()).refreshDemoFromSettings();
         BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(null);
 
         if (smartMgr.getApiKey().isEmpty()) {
@@ -455,8 +382,7 @@ public class SmartAiFragment extends Fragment {
                 btnRunAiAnalyze.setText("ذخیره و بهینه‌سازی برنامه با هوش مصنوعی");
                 tvAiSummary.setText(summaryFa);
                 updateStatusCard();
-                BLEConnectionManager.getInstance(requireContext()).refreshDemoFromSettings();
-                BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(null);
+                    BLEConnectionManager.getInstance(requireContext()).syncScheduleToEsp32Async(null);
                 Toast.makeText(requireContext(), "برنامه ۲۴ ساعته با هوش مصنوعی بهینه شد", Toast.LENGTH_SHORT).show();
             }
 

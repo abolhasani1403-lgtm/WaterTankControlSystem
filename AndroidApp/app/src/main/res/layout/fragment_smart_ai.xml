@@ -68,13 +68,6 @@
                     android:checked="true"
                     android:text="مدیریت هوشمند خودکار آستانه‌های پمپ فعال باشد" />
 
-                <CheckBox
-                    android:id="@+id/cbIntakeSensorEnabled"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="false"
-                    android:text="سنسور تشخیص آب ورودی قبل از پمپ فعال است (پرشر سوئیچ / خازنی)" />
-
                 <TextView
                     android:id="@+id/tvSeasonalStats"
                     android:layout_width="match_parent"
@@ -212,86 +205,6 @@
                     android:text="روزهای خاص ثبت‌شده: موردی ثبت نشده"
                     android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <!-- 24h Demo Simulator Control -->
-        <com.google.android.material.card.MaterialCardView
-            style="@style/Widget.WaterTank.CardView"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="@dimen/spacing_m">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <TextView
-                    style="@style/TextAppearance.WaterTank.SectionHeader"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="تست ساعت شبانه‌روز در حالت دمو"
-                    android:layout_marginBottom="@dimen/spacing_xs" />
-
-                <CheckBox
-                    android:id="@+id/cbUseSimHour"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:checked="true"
-                    android:text="استفاده از ساعت شبیه‌ساز زیر در حالت دمو" />
-
-                <TextView
-                    android:id="@+id/tvSimHourLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ساعت شبیه‌سازی: 13:00"
-                    android:textColor="@color/brand_primary"
-                    android:textStyle="bold"
-                    android:textSize="14sp"
-                    android:layout_marginTop="@dimen/spacing_xs" />
-
-                <SeekBar
-                    android:id="@+id/seekSimHour"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:max="23"
-                    android:progress="0"
-                    android:layout_marginTop="@dimen/spacing_xs" />
-
-                <TextView
-                    android:id="@+id/tvDemoSpeedLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="سرعت حرکت زمان دمو: ۵ دقیقه در هر ثانیه"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp"
-                    android:layout_marginTop="@dimen/spacing_s" />
-
-                <SeekBar
-                    android:id="@+id/seekDemoSpeed"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:max="29"
-                    android:progress="4"
-                    android:layout_marginTop="@dimen/spacing_xs" />
-
-                <TextView
-                    android:id="@+id/tvDemoConsMultLabel"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="ضریب مصرف ساختمان در دمو: 1.0x"
-                    android:textColor="@color/text_primary"
-                    android:textSize="13sp"
-                    android:layout_marginTop="@dimen/spacing_s" />
-
-                <SeekBar
-                    android:id="@+id/seekDemoConsMult"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:max="27"
-                    android:progress="7"
-                    android:layout_marginTop="@dimen/spacing_xs" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

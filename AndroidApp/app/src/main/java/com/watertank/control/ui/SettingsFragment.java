@@ -24,6 +24,7 @@ import com.watertank.control.ble.BLEManager;
 import com.watertank.control.model.AppSettings;
 import com.watertank.control.util.JsonParser;
 import com.watertank.control.util.AuthManager;
+import com.watertank.control.ai.SmartScheduleManager;
 import com.watertank.control.util.SettingsStorage;
 
 /**
@@ -33,7 +34,7 @@ import com.watertank.control.util.SettingsStorage;
 public class SettingsFragment extends Fragment {
 
     private MaterialButtonToggleGroup toggleMode;
-    private CheckBox cbRequireBoth, cbAutoControl, cbPumpActiveHigh, cbEnableWatchdog, cbUsEnabled, cbUsAlarmEnabled;
+    private CheckBox cbAutoControl, cbPumpActiveHigh, cbEnableWatchdog, cbUsEnabled, cbUsAlarmEnabled, cbIntakeSensorEnabled;
     private SwitchMaterial cbFlowSensorEnabled;
     private TextInputEditText etTankHeight, etTankDiameter, etSensorOffset, etFullDist;
     private TextInputEditText etOffset, etCalibration, etLowLevel, etHighLevel;
@@ -56,12 +57,12 @@ public class SettingsFragment extends Fragment {
         View v = inflater.inflate(R.layout.fragment_settings, container, false);
 
         toggleMode = v.findViewById(R.id.toggleSensorMode);
-        cbRequireBoth = v.findViewById(R.id.cbRequireBoth);
         cbAutoControl = v.findViewById(R.id.cbAutoControl);
         cbPumpActiveHigh = v.findViewById(R.id.cbPumpActiveHigh);
         cbEnableWatchdog = v.findViewById(R.id.cbEnableWatchdog);
         cbUsEnabled = v.findViewById(R.id.cbUsEnabled);
         cbUsAlarmEnabled = v.findViewById(R.id.cbUsAlarmEnabled);
+        cbIntakeSensorEnabled = v.findViewById(R.id.cbIntakeSensorEnabled);
         cbFlowSensorEnabled = v.findViewById(R.id.cbFlowSensorEnabled);
 
         etTankHeight = v.findViewById(R.id.etTankHeight);
@@ -130,7 +131,7 @@ public class SettingsFragment extends Fragment {
         }
         toggleMode.check(id);
 
-        cbRequireBoth.setChecked(settings.requireBothAgree);
+        cbIntakeSensorEnabled.setChecked(SmartScheduleManager.getInstance(requireContext()).isIntakeSensorEnabled());
         cbAutoControl.setChecked(settings.autoControlEnabled);
         cbPumpActiveHigh.setChecked(settings.pumpActiveHigh);
         cbEnableWatchdog.setChecked(settings.enableWatchdog);
@@ -168,7 +169,10 @@ public class SettingsFragment extends Fragment {
         else if (checkedId == R.id.btnModeFloat) settings.sensorMode = 1;
         else settings.sensorMode = 2;
 
-        settings.requireBothAgree = cbRequireBoth.isChecked();
+        settings.requireBothAgree = false;
+        SmartScheduleManager smartMgr = SmartScheduleManager.getInstance(requireContext());
+        smartMgr.setIntakeSensorEnabled(cbIntakeSensorEnabled.isChecked());
+        smartMgr.save();
         settings.autoControlEnabled = cbAutoControl.isChecked();
         settings.pumpActiveHigh = cbPumpActiveHigh.isChecked();
         settings.enableWatchdog = cbEnableWatchdog.isChecked();
@@ -200,16 +204,10 @@ public class SettingsFragment extends Fragment {
 
         // Send to ESP32
         BLEConnectionManager mgr = BLEConnectionManager.getInstance(requireContext());
-        if (mgr.isDemoMode()) {
-            mgr.refreshDemoFromSettings();
-            Toast.makeText(requireContext(),
-                "تنظیمات ذخیره شد و در حالت دمو اعمال گردید",
-                Toast.LENGTH_SHORT).show();
-            return;
-        }
         BLEManager ble = mgr.getBle();
         if (ble.getState() == BLEManager.State.READY) {
             boolean ok = ble.sendJson(JsonParser.buildSettingsJson(settings));
+            mgr.syncScheduleToEsp32Async(null);
             String msg = ok ? "تنظیمات ارسال شد" : "خطا در ارسال تنظیمات";
             Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show();
         } else {

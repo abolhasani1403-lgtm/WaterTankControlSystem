@@ -49,10 +49,6 @@ public class SmartScheduleManager {
     private static final String KEY_EMA_MATRIX = "ema_7x24_json";
     private static final String KEY_SPECIAL_DATES = "special_dates_json";
     private static final String KEY_AI_SUMMARY = "ai_summary";
-    private static final String KEY_DEMO_SIM_HOUR = "demo_sim_hour";
-    private static final String KEY_DEMO_USE_SIM_HOUR = "demo_use_sim_hour";
-    private static final String KEY_DEMO_SPEED_MIN_PER_SEC = "demo_speed_min_per_sec";
-    private static final String KEY_DEMO_CONS_MULT = "demo_cons_mult";
     private static final String KEY_INTAKE_SENSOR = "intake_sensor_enabled";
 
     public static final String DEFAULT_GAPGPT_URL = "https://api.gapgpt.app/v1/chat/completions";
@@ -95,11 +91,6 @@ public class SmartScheduleManager {
     private boolean lastApiFailed = false;
 
     private boolean intakeSensorEnabled = false;
-    private int demoSimHour = 0;
-    private int demoSimMinute = 0;
-    private boolean demoUseSimHour = true;
-    private int demoTimeSpeedMinPerSec = 5;
-    private float demoConsumptionMult = 1.0f;
 
     private SmartScheduleManager(Context ctx) {
         this.appContext = ctx.getApplicationContext();
@@ -127,10 +118,6 @@ public class SmartScheduleManager {
         powerCutText = prefs.getString(KEY_POWER_CUT_TEXT, "14-16");
         aiSummary = prefs.getString(KEY_AI_SUMMARY, aiSummary);
         intakeSensorEnabled = prefs.getBoolean(KEY_INTAKE_SENSOR, false);
-        demoSimHour = prefs.getInt(KEY_DEMO_SIM_HOUR, 0);
-        demoUseSimHour = prefs.getBoolean(KEY_DEMO_USE_SIM_HOUR, true);
-        demoTimeSpeedMinPerSec = Math.max(1, Math.min(30, prefs.getInt(KEY_DEMO_SPEED_MIN_PER_SEC, 5)));
-        demoConsumptionMult = Math.max(0.3f, Math.min(3.0f, prefs.getFloat(KEY_DEMO_CONS_MULT, 1.0f)));
 
         // Default realistic hourly consumption (% of tank per hour)
         float[] defaultCons = {
@@ -209,10 +196,6 @@ public class SmartScheduleManager {
         e.putString(KEY_POWER_CUT_TEXT, powerCutText);
         e.putString(KEY_AI_SUMMARY, aiSummary);
         e.putBoolean(KEY_INTAKE_SENSOR, intakeSensorEnabled);
-        e.putInt(KEY_DEMO_SIM_HOUR, demoSimHour);
-        e.putBoolean(KEY_DEMO_USE_SIM_HOUR, demoUseSimHour);
-        e.putInt(KEY_DEMO_SPEED_MIN_PER_SEC, demoTimeSpeedMinPerSec);
-        e.putFloat(KEY_DEMO_CONS_MULT, demoConsumptionMult);
 
         try {
             JSONArray aMin = new JSONArray();
@@ -321,14 +304,9 @@ public class SmartScheduleManager {
     }
 
     public float getEffectiveDayMultiplier() {
-        int dow = getTodayPersianDow();
         float mult = 1.0f;
         if (isHoliday || isSpecialDate(getTodayDateKey())) {
             mult = 1.35f;
-        } else if (dow == 6) {
-            mult = 1.30f; // جمعه
-        } else if (dow == 5) {
-            mult = 1.15f; // پنج‌شنبه
         }
         float seasonMult = TankHistoryDb.getInstance(appContext)
                 .getSeasonalMultiplier(TankHistoryDb.getCurrentSeasonIndex());
@@ -376,7 +354,7 @@ public class SmartScheduleManager {
     public String buildEspScheduleJson() {
         try {
             Calendar cal = PersianCalendarHelper.nowTehran();
-            int hr = demoUseSimHour ? getActiveHour() : cal.get(Calendar.HOUR_OF_DAY);
+            int hr = cal.get(Calendar.HOUR_OF_DAY);
             int mn = cal.get(Calendar.MINUTE);
             int sc = cal.get(Calendar.SECOND);
 
@@ -600,7 +578,6 @@ public class SmartScheduleManager {
     }
 
     public int getActiveHour() {
-        if (demoUseSimHour) return Math.max(0, Math.min(23, demoSimHour));
         return PersianCalendarHelper.nowTehran().get(Calendar.HOUR_OF_DAY);
     }
 
@@ -778,21 +755,6 @@ public class SmartScheduleManager {
 
     public String getAiSummary() { return aiSummary; }
 
-    public int getDemoSimHour() { return demoSimHour; }
-    public void setDemoSimHour(int hour) { this.demoSimHour = Math.max(0, Math.min(23, hour)); }
-
-    public int getDemoSimMinute() { return demoSimMinute; }
-    public void setDemoSimMinute(int minute) { this.demoSimMinute = Math.max(0, Math.min(59, minute)); }
-
-    public int getDemoTimeSpeedMinPerSec() { return demoTimeSpeedMinPerSec; }
-    public void setDemoTimeSpeedMinPerSec(int minPerSec) { this.demoTimeSpeedMinPerSec = Math.max(1, Math.min(30, minPerSec)); }
-
-    public float getDemoConsumptionMult() { return demoConsumptionMult; }
-    public void setDemoConsumptionMult(float mult) { this.demoConsumptionMult = Math.max(0.3f, Math.min(3.0f, mult)); }
-
     public boolean isIntakeSensorEnabled() { return intakeSensorEnabled; }
     public void setIntakeSensorEnabled(boolean enabled) { this.intakeSensorEnabled = enabled; }
-
-    public boolean isDemoUseSimHour() { return demoUseSimHour; }
-    public void setDemoUseSimHour(boolean use) { this.demoUseSimHour = use; }
 }

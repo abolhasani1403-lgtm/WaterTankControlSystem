@@ -65,7 +65,7 @@ public class MainActivity extends AppCompatActivity {
 
         toolbar = findViewById(R.id.toolbar);
         setSupportActionBar(toolbar);
-        toolbar.setSubtitle(getString(R.string.developer_name) + "  •  v" + Constants.APP_VERSION);
+        toolbar.setSubtitle(getString(R.string.developer_name) + "  •  نسخه " + Constants.APP_VERSION);
 
         bottomNav = findViewById(R.id.bottom_nav);
         bottomNav.setOnItemSelectedListener(item -> {
@@ -115,7 +115,7 @@ public class MainActivity extends AppCompatActivity {
         box.setPadding(pad, pad / 2, pad, 0);
 
         final Spinner spRole = new Spinner(this);
-        String[] roles = new String[]{"کاربر عادی (فقط نمایش)", "ادمین (دسترسی کامل)"};
+        String[] roles = new String[]{"کاربر عادی", "ادمین"};
         ArrayAdapter<String> adapter = new ArrayAdapter<>(
                 this, android.R.layout.simple_spinner_dropdown_item, roles);
         spRole.setAdapter(adapter);
@@ -210,7 +210,7 @@ public class MainActivity extends AppCompatActivity {
         if (item.getItemId() == 1001) {
             if (AuthManager.getInstance(this).isAdmin()) {
                 AuthManager.getInstance(this).setAdmin(false);
-                Toast.makeText(this, "حالت کاربر عادی (فقط نمایش) فعال شد", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, "حالت کاربر عادی فعال شد", Toast.LENGTH_SHORT).show();
                 applyRoleUi();
             } else {
                 showRoleLoginDialog();
