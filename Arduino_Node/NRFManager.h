@@ -57,6 +57,8 @@ public:
   /// Stage new radio params (saved to EEPROM immediately, applied on NRF disconnect)
   void stageRadioConfig(uint8_t ch, uint8_t pa, uint8_t dr);
   void applyRadioConfig(uint8_t ch, uint8_t pa, uint8_t dr);
+  void setTimeoutMs(uint16_t ms) { _timeoutMs = (ms >= 3000u && ms <= 15000u) ? ms : NRF_TIMEOUT_MS; }
+  bool hasPendingRadio() const { return _hasPendingRadio; }
 
 private:
   bool sendPacket(uint8_t msgType, const uint8_t* payload, uint8_t payloadLen);
@@ -68,6 +70,7 @@ private:
   bool     _linkUp;
   uint8_t  _quality;
   uint32_t _lastRxMs;
+  uint16_t _timeoutMs;
 
   uint8_t  _activeCh;
   uint8_t  _activePa;

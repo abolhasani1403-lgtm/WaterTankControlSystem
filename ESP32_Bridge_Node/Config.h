@@ -25,8 +25,8 @@
  * ===================================================================== */
 #define FW_VERSION_MAJOR   3
 #define FW_VERSION_MINOR   7
-#define FW_VERSION_PATCH   8
-#define FW_VERSION_STRING  "3.7.8"
+#define FW_VERSION_PATCH   9
+#define FW_VERSION_STRING  "3.7.9"
 #define FW_BUILD_DATE      "2026-12-15"
 #define FW_AUTHOR          "Ehsan Abolhasani"
 
@@ -65,8 +65,8 @@
 /* ========================================================================
  *  NRF24L01 RADIO PARAMETERS
  * ===================================================================== */
-#define NRF_CHANNEL         76u     // 2.4 GHz channel (0-125)
-#define NRF_PA_LEVEL        0  // RF24_PA_LOW / MAX / HIGH
+#define NRF_CHANNEL         108u     // 2.4 GHz channel (0-125)
+#define NRF_PA_LEVEL        3  // RF24_PA_LOW / MAX / HIGH
 #define NRF_DATA_RATE       0   // RF24_250KBPS / 1MBPS / 2MBPS
 #define NRF_CRC_LENGTH      0
 #define NRF_PIPE_ADDR_LEN   5u
@@ -80,7 +80,7 @@
 #define NRF_PAYLOAD_SIZE_CFG 32u   // fixed payload size for RF24 lib
 #define NRF_RETRY_DELAY      5u    // 0-15 (1500us increments actually 5=1500us)
 #define NRF_RETRY_COUNT      15u   // 0-15
-#define NRF_TIMEOUT_MS       3000u // if no packet from Arduino in 3s, alarm
+#define NRF_TIMEOUT_MS       5000u // if no packet from Arduino in 3s, alarm
 #define NRF_HEARTBEAT_MS     1000u // send ping every 1s
 #define NRF_MAX_RETRIES      3u    // per packet TX retries
 

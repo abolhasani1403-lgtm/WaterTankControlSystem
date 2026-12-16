@@ -196,6 +196,7 @@ static void applyConfig(const ConfigUpdatePayload& cfg) {
   g_intakeSensorEnabled = (cfg.intakeSensorEnabled != 0);
   g_flowMeter.setMinPulses(cfg.flowMinPulses);
   g_flowMeter.setMinFlowMlMin(cfg.minFlowMlMin);
+  if (cfg.nrfTimeoutMs >= 3000u) g_nrf.setTimeoutMs(cfg.nrfTimeoutMs);
   if (cfg.radioPendingFlag == 1 && cfg.nrfChannel <= 125) {
     g_nrf.stageRadioConfig(cfg.nrfChannel, cfg.nrfPaLevel, cfg.nrfDataRate);
   }

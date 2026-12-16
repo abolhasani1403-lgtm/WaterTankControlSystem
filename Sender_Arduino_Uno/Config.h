@@ -4,7 +4,7 @@
 #include <Arduino.h>
 #include <RF24.h>
 
-#define FW_VERSION_STRING "3.7.8"
+#define FW_VERSION_STRING "3.7.9"
 
 // Tank sensors on Arduino Uno
 #define PIN_US_TRIG       A0
@@ -36,7 +36,7 @@
 #define NRF_PIPE_ADDR_LEN 5u
 #define NRF_PIPE_ADDR_P0  {0xCC,0xCC,0xCC,0xCC,0xCC}
 #define NRF_PIPE_ADDR_P1  {0xDD,0xDD,0xDD,0xDD,0xDD}
-#define NRF_TIMEOUT_MS    3000u
+#define NRF_TIMEOUT_MS    5000u
 
 #define PIN_STATUS_LED    4
 

@@ -43,6 +43,7 @@ uint8_t g_pendingPa = 3;
 uint8_t g_pendingDr = 0;
 bool g_hasPendingRadio = false;
 uint32_t g_radioSwitchAtMs = 0;
+uint16_t g_nrfTimeoutMs = NRF_TIMEOUT_MS;
 
 void applyRadioConfig(uint8_t ch, uint8_t pa, uint8_t dr) {
   if (ch > 125) ch = NRF_CHANNEL;
@@ -204,10 +205,10 @@ static void pollNrf() {
     }
   }
   static bool prevNrfOk = false;
-  if (millis() - g_lastNrfRx > NRF_TIMEOUT_MS) {
+  if (millis() - g_lastNrfRx > g_nrfTimeoutMs) {
     g_nrfOk = false;
   }
-  if (!g_nrfOk && prevNrfOk) {
+  if (!g_nrfOk && prevNrfOk && !g_hasPendingRadio) {
     sendEspLine("$A," + String(ALARM_NRF_TIMEOUT | ALARM_EMERGENCY) + ",1");
   }
   prevNrfOk = g_nrfOk;
@@ -250,6 +251,7 @@ static void handleEspLine(const String& line) {
       cfg.nrfPaLevel          = (idx >= 12) ? (uint8_t)v[11] : g_activePa;
       cfg.nrfDataRate         = (idx >= 13) ? (uint8_t)v[12] : g_activeDr;
       cfg.radioPendingFlag    = (idx >= 14) ? (uint8_t)v[13] : 0u;
+      if (cfg.nrfTimeoutMs >= 3000u && cfg.nrfTimeoutMs <= 15000u) g_nrfTimeoutMs = cfg.nrfTimeoutMs;
       sendNrfPacket(MSG_CONFIG_UPDATE, &cfg, sizeof(cfg));
       if (cfg.radioPendingFlag == 1 && cfg.nrfChannel <= 125 && cfg.nrfPaLevel <= 3 && cfg.nrfDataRate <= 2) {
         EEPROM.update(0, 0xA7);
@@ -361,7 +363,7 @@ void loop() {
     readSensors();
   }
 
-  if (now - g_lastNrfSendMs >= 1000u) {
+  if (now - g_lastNrfSendMs >= 650u) {
     g_lastNrfSendMs = now;
     SensorDataPayload sd;
     memset(&sd, 0, sizeof(sd));
@@ -384,18 +386,20 @@ void loop() {
     digitalWrite(PIN_STATUS_LED, g_nrfOk ? HIGH : !digitalRead(PIN_STATUS_LED));
   }
 
-  if (now - g_lastEspSendMs >= 400u) {
+  if (now - g_lastEspSendMs >= 500u) {
     g_lastEspSendMs = now;
-    String s = "$S," + String(g_usMm) + "," + String(g_usValid ? 1 : 0) + "," +
-               String(g_fLow ? 1 : 0) + "," + String(g_fHigh ? 1 : 0) + "," +
-               String(g_nrfOk ? 1 : 0) + "," + String(g_remoteStatus.pumpState) + "," +
-               String(g_remoteStatus.flowPulseDetected) + "," + String(g_remoteStatus.flowPulseCount) + "," +
-               String(g_remoteStatus.flowRateMlMin) + "," + String(g_remoteStatus.pumpOnMinutes) + "," +
-               String(g_remoteStatus.alarmFlags) + "," + String(g_remoteStatus.watchdogResets) + "," +
-               String(g_remoteStatus.nrfQuality) + "," + String(g_remoteStatus.supplyMv) + "," +
-               String(g_remoteStatus.intakeWaterPresent) + "," +
-               String(g_activeCh) + "," + String(g_activePa) + "," +
-               String(g_activeDr) + "," + String(g_hasPendingRadio ? 1 : 0);
-    sendEspLine(s);
+    char buf[96];
+    snprintf(buf, sizeof(buf),
+             "$S,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u,%u",
+             (unsigned)g_usMm, g_usValid ? 1u : 0u, g_fLow ? 1u : 0u, g_fHigh ? 1u : 0u,
+             g_nrfOk ? 1u : 0u, (unsigned)g_remoteStatus.pumpState,
+             (unsigned)g_remoteStatus.flowPulseDetected, (unsigned)g_remoteStatus.flowPulseCount,
+             (unsigned)g_remoteStatus.flowRateMlMin, (unsigned)g_remoteStatus.pumpOnMinutes,
+             (unsigned)g_remoteStatus.alarmFlags, (unsigned)g_remoteStatus.watchdogResets,
+             (unsigned)g_remoteStatus.nrfQuality, (unsigned)g_remoteStatus.supplyMv,
+             (unsigned)g_remoteStatus.intakeWaterPresent,
+             (unsigned)g_activeCh, (unsigned)g_activePa, (unsigned)g_activeDr,
+             g_hasPendingRadio ? 1u : 0u);
+    sendEspLine(String(buf));
   }
 }

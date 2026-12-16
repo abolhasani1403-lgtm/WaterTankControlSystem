@@ -21,8 +21,8 @@
  * ===================================================================== */
 #define FW_VERSION_MAJOR   3
 #define FW_VERSION_MINOR   7
-#define FW_VERSION_PATCH   8
-#define FW_VERSION_STRING  "3.7.8"
+#define FW_VERSION_PATCH   9
+#define FW_VERSION_STRING  "3.7.9"
 #define FW_BUILD_DATE      "2026-12-15"
 #define FW_AUTHOR          "Ehsan Abolhasani"
 
@@ -88,7 +88,7 @@
 #define NRF_PAYLOAD_SIZE_CFG 32u
 #define NRF_RETRY_DELAY      15u
 #define NRF_RETRY_COUNT      15u
-#define NRF_TIMEOUT_MS       3000u
+#define NRF_TIMEOUT_MS       5000u
 #define NRF_HEARTBEAT_RSP_MS 5000u
 #define NRF_MAX_RETRIES      3u
 
@@ -99,7 +99,7 @@
 #define PUMP_RETRY_MINUTES      30u    // retry every 30 min
 #define PUMP_RESTART_DELAY_MS   2000u  // delay between off and on
 #define WATCHDOG_TIMEOUT_MS     4000u  // 4s (Arduino Uno/Pro Mini watchdog)
-#define STATUS_REPORT_MS        1000u  // report status every 1s
+#define STATUS_REPORT_MS        600u  // report status every 1s
 #define LOOP_YIELD_MS           1u
 
 /* ========================================================================

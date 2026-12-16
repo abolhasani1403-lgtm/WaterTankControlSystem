@@ -12,6 +12,7 @@ NRFManager::NRFManager()
   , _linkUp(false)
   , _quality(0)
   , _lastRxMs(0)
+  , _timeoutMs(NRF_TIMEOUT_MS)
   , _activeCh(NRF_CHANNEL)
   , _activePa(3)
   , _activeDr(0)
@@ -94,7 +95,7 @@ bool NRFManager::begin() {
 
 void NRFManager::update() {
   // Link timeout check
-  if (_linkUp && (millis() - _lastRxMs > NRF_TIMEOUT_MS)) {
+  if (_linkUp && (millis() - _lastRxMs > _timeoutMs)) {
     _linkUp = false;
   }
   if (!_linkUp && _hasPendingRadio) {

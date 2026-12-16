@@ -108,7 +108,7 @@ public final class Constants {
     public static final int DEFAULT_HIGH_LEVEL = 90;
     public static final int DEFAULT_FLOW_CHECK = 6;
     public static final int DEFAULT_RETRY_MIN = 30;
-    public static final int DEFAULT_NRF_TIMEOUT = 3000;
+    public static final int DEFAULT_NRF_TIMEOUT = 5000;
     public static final boolean DEFAULT_PUMP_ACTIVE_HIGH = true;
     public static final int DEFAULT_FLOW_PULSE = 450;
     public static final int DEFAULT_FLOW_MIN_PULSES = 1;
@@ -137,5 +137,5 @@ public final class Constants {
     // Developer info
     public static final String DEVELOPER_NAME = "احسان ابوالحسنی";
     public static final String DEVELOPER_NAME_EN = "Ehsan Abolhasani";
-    public static final String APP_VERSION = "3.7.8";
+    public static final String APP_VERSION = "3.7.9";
 }
